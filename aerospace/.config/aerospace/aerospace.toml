@@ -8,9 +8,11 @@
 #                  spare media         back  term  web   zed   claude
 #
 #   opt-m              back to the previous workspace
+#   opt-y              the other screen (spare = the MacBook screen when an external is plugged in)
 #   opt-l / opt-u      previous / next window on this workspace
 #   opt-h              fullscreen          opt-comma   side by side <-> stacked
 #   opt-slash          service mode: then n/e/i/o/t/s sends the window to that workspace,
+#                      k sends it to the other screen, g sends the whole workspace there,
 #                      l/u reorders, -/= resizes, f floats, esc leaves (no Shift anywhere)
 #
 # Option shortcuts that were already taken and are deliberately left alone:
@@ -35,8 +37,14 @@ enable-normalization-opposite-orientation-for-nested-containers = true
 # Cmd-H hides an app, which AeroSpace can't see; bring hidden apps back instead.
 automatically-unhide-macos-hidden-apps = true
 
-# Workspaces only exist while they have windows, so switching never lands on an empty one.
-persistent-workspaces = []
+# Workspaces only exist while they have windows, except spare: it always exists so the
+# MacBook screen has a reachable workspace (otherwise AeroSpace makes one called "2").
+persistent-workspaces = ['spare']
+
+# Two screens: spare lives on the MacBook's own display, so opt-s goes to the Mac screen and
+# opt-/ s sends a window there. Everything else stays wherever you last put it. With only the
+# MacBook, all workspaces are on it.
+workspace-to-monitor-force-assignment = { spare = 'built-in' }
 
 on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 
@@ -56,6 +64,7 @@ alt-o = 'workspace --auto-back-and-forth claude'
 alt-t = 'workspace --auto-back-and-forth media'
 alt-s = 'workspace --auto-back-and-forth spare'
 alt-m = 'workspace-back-and-forth'
+alt-y = 'focus-monitor --wrap-around next'          # the other screen
 
 # Windows on this workspace. In accordion, left/right flips through the stack.
 alt-l = 'focus --boundaries-action wrap-around-the-workspace left'
@@ -93,6 +102,8 @@ minus = 'resize smart -50'                           # stays in service mode: ta
 equal = 'resize smart +50'
 enter = 'mode main'
 r = ['flatten-workspace-tree', 'mode main']          # untangle the layout
+k = ['move-node-to-monitor --focus-follows-window --wrap-around next', 'mode main']  # window to other screen
+g = ['move-workspace-to-monitor --wrap-around next', 'mode main']  # whole workspace to other screen
 f = ['layout floating tiling', 'mode main']          # float / unfloat this window
 
 # Where windows go when they open. The first matching rule wins.
