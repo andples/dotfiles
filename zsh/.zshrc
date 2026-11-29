@@ -40,6 +40,7 @@ _just_recipes() {
 # right away instead of on the first prompt).
 ZVM_INIT_MODE=sourcing
 ZVM_LINE_INIT_MODE=i # every new prompt starts in insert mode, even after Enter in normal mode
+ZVM_KEYTIMEOUT=0.15   # wait for a 2nd key (cs, ds, ...) 0.15s, not 0.4s: the 0.4s felt laggy
 for f in /opt/homebrew/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
          /usr/local/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
          /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
@@ -85,6 +86,9 @@ t() { tree -L "${1:-2}"; }
 # zsh-autosuggestions: shows a dim inline suggestion as you type,
 # based on history / what completion would fill in. Accept with -> or End.
 # (keep this last)
+# Its widgets are wrapped once here instead of before every prompt (~9ms each time with
+# zsh-vi-mode's 460-odd widgets); fine as long as nothing defines widgets after this.
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 for f in /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
          /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
          /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh \
