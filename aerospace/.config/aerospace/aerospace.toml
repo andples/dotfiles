@@ -1,0 +1,213 @@
+# AeroSpace: keyboard-driven windows and workspaces (https://nikitabobko.github.io/AeroSpace/guide)
+#
+# The idea: one monitor, few apps, each app on its own lettered workspace, every window
+# near-full-screen (accordion). Hold ctrl-alt and tap a letter to jump to an app; tap the
+# same letter again to jump back to where you were.
+#
+#   ctrl-alt-t  terminal     ctrl-alt-e  editor     ctrl-alt-b  browser
+#   ctrl-alt-c  chat         ctrl-alt-m  media/misc ctrl-alt-1..3  spare (projects, one-offs)
+#   ctrl-alt-tab          previous workspace
+#   ctrl-alt-h/j/k/l      focus window (in accordion, h/l flip through the stack)
+#   ctrl-alt-shift-...    same keys, but take the focused window with you
+#   ctrl-alt-slash        side by side <-> stacked     ctrl-alt-f  fullscreen
+#   ctrl-alt-minus/equal  narrower / wider             ctrl-alt-semicolon  service mode
+#
+# Why ctrl-alt and not plain alt like most configs: Ghostty treats left Option as Alt, so
+# alt-letter belongs to the shell (word jumps) and Claude Code. ctrl-alt is free there.
+# Rectangle uses ctrl-alt too: quit it or turn its shortcuts off while trying this.
+#
+# Keys are written as the letters you type on Colemak-DH, not QWERTY positions (see the
+# key-mapping table at the bottom).
+
+config-version = 2
+start-at-login = false
+auto-reload-config = true
+
+# Every window gets the whole screen; others on the same workspace stack behind it and
+# peek out by accordion-padding px. ctrl-alt-slash splits them side by side instead.
+default-root-container-layout = 'accordion'
+default-root-container-orientation = 'auto'
+accordion-padding = 16
+enable-normalization-flatten-containers = true
+enable-normalization-opposite-orientation-for-nested-containers = true
+
+# Cmd-H hides an app, which AeroSpace can't see; bring hidden apps back instead.
+automatically-unhide-macos-hidden-apps = true
+
+# Workspaces only exist while they have windows, so switching never lands on an empty one.
+persistent-workspaces = []
+
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
+
+gaps.inner.horizontal = 8
+gaps.inner.vertical = 8
+gaps.outer.left = 8
+gaps.outer.bottom = 8
+gaps.outer.top = 8
+gaps.outer.right = 8
+
+[mode.main.binding]
+# Apps. --auto-back-and-forth: pressing the key of the workspace you're on goes back.
+ctrl-alt-t = 'workspace --auto-back-and-forth T'
+ctrl-alt-e = 'workspace --auto-back-and-forth E'
+ctrl-alt-b = 'workspace --auto-back-and-forth B'
+ctrl-alt-c = 'workspace --auto-back-and-forth C'
+ctrl-alt-m = 'workspace --auto-back-and-forth M'
+ctrl-alt-1 = 'workspace --auto-back-and-forth 1'
+ctrl-alt-2 = 'workspace --auto-back-and-forth 2'
+ctrl-alt-3 = 'workspace --auto-back-and-forth 3'
+ctrl-alt-tab = 'workspace-back-and-forth'
+
+# Send the focused window to a workspace and follow it.
+ctrl-alt-shift-t = 'move-node-to-workspace --focus-follows-window T'
+ctrl-alt-shift-e = 'move-node-to-workspace --focus-follows-window E'
+ctrl-alt-shift-b = 'move-node-to-workspace --focus-follows-window B'
+ctrl-alt-shift-c = 'move-node-to-workspace --focus-follows-window C'
+ctrl-alt-shift-m = 'move-node-to-workspace --focus-follows-window M'
+ctrl-alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
+ctrl-alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
+ctrl-alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
+
+# Windows within a workspace, vim letters.
+ctrl-alt-h = 'focus --boundaries-action wrap-around-the-workspace left'
+ctrl-alt-j = 'focus down'
+ctrl-alt-k = 'focus up'
+ctrl-alt-l = 'focus --boundaries-action wrap-around-the-workspace right'
+ctrl-alt-shift-h = 'move left'
+ctrl-alt-shift-j = 'move down'
+ctrl-alt-shift-k = 'move up'
+ctrl-alt-shift-l = 'move right'
+
+ctrl-alt-slash = 'layout tiles accordion'
+ctrl-alt-f = 'fullscreen'
+ctrl-alt-minus = 'resize smart -50'
+ctrl-alt-equal = 'resize smart +50'
+
+ctrl-alt-semicolon = 'mode service'
+
+# Rare things. Each key does its job and drops back to normal; esc just leaves.
+[mode.service.binding]
+esc = ['reload-config', 'mode main']
+r = ['flatten-workspace-tree', 'mode main']          # untangle the layout
+f = ['layout floating tiling', 'mode main']          # float / unfloat this window
+backspace = ['close-all-windows-but-current', 'mode main']
+h = ['join-with left', 'mode main']                  # pair with a neighbour in a sub-split
+j = ['join-with down', 'mode main']
+k = ['join-with up', 'mode main']
+l = ['join-with right', 'mode main']
+
+# Where windows go when they open. The first matching rule wins.
+# Find an app's id with `aerospace list-apps`.
+[[on-window-detected]]
+if.app-id = 'com.mitchellh.ghostty'
+# 'layout tiling' is Ghostty's documented fix for its native tabs showing up as windows
+run = ['layout tiling', 'move-node-to-workspace T']
+
+[[on-window-detected]]
+if.app-id = 'dev.zed.Zed'
+run = 'move-node-to-workspace E'
+
+[[on-window-detected]]
+if.app-id = 'app.zen-browser.zen'
+run = 'move-node-to-workspace B'
+
+[[on-window-detected]]
+if.app-id = 'company.thebrowser.Browser'
+run = 'move-node-to-workspace B'
+
+[[on-window-detected]]
+if.app-id = 'com.anthropic.claudefordesktop'
+run = 'move-node-to-workspace C'
+
+[[on-window-detected]]
+if.app-id = 'com.hnc.Discord'
+run = 'move-node-to-workspace M'
+
+[[on-window-detected]]
+if.app-id = 'com.spotify.client'
+run = 'move-node-to-workspace M'
+
+# Self-built menu bar apps: popups with dimmed backdrops (Peek, utheme), a borderless
+# near-full-screen viewer (uview), a switcher panel and settings windows (Leap, upomo).
+# Tiling any of them breaks them, so they float. Matched by name to keep ids out of the repo.
+[[on-window-detected]]
+if.app-name-regex-substring = '^(Peek|Leap|utheme|uview|upomo)$'
+run = 'layout floating'
+
+# Launchers, overlays, settings and small utility windows.
+[[on-window-detected]]
+if.app-id = 'com.ospfranco.sol'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'pl.maketheweb.cleanshotx'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.bitwarden.desktop'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'org.pqrs.Karabiner-Elements.Settings'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'org.pqrs.Karabiner-EventViewer'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.logi.ghub'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.systempreferences'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.finder'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.calculator'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.valvesoftware.steam'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.window-title-regex-substring = 'Picture.in.Picture'
+run = 'layout floating'
+
+# Bindings name keys by QWERTY position. macOS here types Colemak-DH ANSI, so each letter
+# is pointed at the key that types it (read from the installed .keylayout), and
+# ctrl-alt-t means the key that types "t". AeroSpace has no Colemak-DH preset, and every
+# letter must be listed or the unlisted ones keep their QWERTY spot and collide.
+[key-mapping.key-notation-to-key-code]
+q = 'q'
+w = 'w'
+f = 'e'
+p = 'r'
+b = 't'
+j = 'y'
+l = 'u'
+u = 'i'
+y = 'o'
+semicolon = 'p'
+a = 'a'
+r = 's'
+s = 'd'
+t = 'f'
+g = 'g'
+m = 'h'
+n = 'j'
+e = 'k'
+i = 'l'
+o = 'semicolon'
+x = 'z'
+c = 'x'
+d = 'c'
+v = 'v'
+z = 'b'
+k = 'n'
+h = 'm'
