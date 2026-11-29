@@ -47,6 +47,9 @@ for f in /opt/homebrew/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh 
          /usr/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh; do
   [ -f "$f" ] && source "$f" && break
 done
+# Keep the usual editing keys in insert mode, so most edits never need normal mode:
+# Option-Backspace / Option-d delete a word, Option-b / Option-f jump a word.
+bindkey -M viins '^[^?' backward-kill-word '^[d' kill-word '^[b' backward-word '^[f' forward-word
 zstyle ':completion:*' menu select                 # Tab again to pick from the list with arrows
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' # lower case matches upper case
 zstyle ':completion:*:messages' format '%F{yellow}%d%f'   # e.g. "no justfile here"
