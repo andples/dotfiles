@@ -23,7 +23,6 @@ brew "unar"
 brew "uv"
 brew "zoxide"
 brew "zsh-autosuggestions"
-brew "zsh-vi-mode"
 brew "duti" # default apps for file types and URL schemes
 
 # --- Languages and builds ---

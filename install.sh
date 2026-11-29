@@ -49,14 +49,6 @@ installed() {
         [ -f "$f/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && return 0
       done
       return 1 ;;
-    zsh-vi-mode)
-      for f in /opt/homebrew/opt /usr/local/opt; do
-        [ -f "$f/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh" ] && return 0
-      done
-      for f in /usr/share/zsh/plugins /usr/share; do
-        [ -f "$f/zsh-vi-mode/zsh-vi-mode.plugin.zsh" ] && return 0
-      done
-      return 1 ;;
     *) have "$1" ;;
   esac
 }
@@ -74,7 +66,7 @@ pkg_name() {
 
 check_deps() {
   tools=$TOOLS
-  [ "$(uname)" = Darwin ] && tools="$tools zsh-autosuggestions zsh-vi-mode"
+  [ "$(uname)" = Darwin ] && tools="$tools zsh-autosuggestions"
 
   missing=
   for t in $tools; do

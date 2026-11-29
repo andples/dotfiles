@@ -33,23 +33,11 @@ _just_recipes() {
 }
 (( $+commands[just] )) && compdef _just_recipes just
 
-# Vim keys on the command line (zsh-vi-mode): you type in insert mode, Esc for normal mode
-# (b/w/e, dw, ciw, cs"' to change quotes, v for visual, vv opens the line in $EDITOR).
-# Cursor is a bar in insert mode and a block in normal mode.
-# Loaded before the bindings below so it doesn't wipe them ('sourcing' sets up its keys
-# right away instead of on the first prompt).
-ZVM_INIT_MODE=sourcing
-ZVM_LINE_INIT_MODE=i # every new prompt starts in insert mode, even after Enter in normal mode
-ZVM_KEYTIMEOUT=0.15   # wait for a 2nd key (cs, ds, ...) 0.15s, not 0.4s: the 0.4s felt laggy
-for f in /opt/homebrew/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
-         /usr/local/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
-         /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
-         /usr/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh; do
-  [ -f "$f" ] && source "$f" && break
-done
-# Keep the usual editing keys in insert mode, so most edits never need normal mode:
-# Option-Backspace / Option-d delete a word, Option-b / Option-f jump a word.
-bindkey -M viins '^[^?' backward-kill-word '^[d' kill-word '^[b' backward-word '^[f' forward-word
+# Vim keys on the command line: zvim, the owner's own (private repo, in ~/code/zvim).
+# Insert mode by default with the usual editing keys; Esc for a sticky normal mode.
+# Without it, zsh's normal emacs keys. Loaded before the bindings below, since it
+# switches keymaps and bindings made before that would be lost.
+[ -f ~/code/zvim/zvim.zsh ] && source ~/code/zvim/zvim.zsh
 zstyle ':completion:*' menu select                 # Tab again to pick from the list with arrows
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' # lower case matches upper case
 zstyle ':completion:*:messages' format '%F{yellow}%d%f'   # e.g. "no justfile here"
@@ -89,8 +77,8 @@ t() { tree -L "${1:-2}"; }
 # zsh-autosuggestions: shows a dim inline suggestion as you type,
 # based on history / what completion would fill in. Accept with -> or End.
 # (keep this last)
-# Its widgets are wrapped once here instead of before every prompt (~9ms each time with
-# zsh-vi-mode's 460-odd widgets); fine as long as nothing defines widgets after this.
+# Its widgets are wrapped once here instead of before every prompt (a few ms each time);
+# fine as long as nothing defines widgets after this.
 ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 for f in /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
          /usr/local/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
