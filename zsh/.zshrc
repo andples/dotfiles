@@ -32,6 +32,20 @@ _just_recipes() {
   if (( $#recipes )); then _describe -t recipes 'recipe' recipes; else _message 'no justfile here or in a parent folder'; fi
 }
 (( $+commands[just] )) && compdef _just_recipes just
+
+# Vim keys on the command line (zsh-vi-mode): you type in insert mode, Esc for normal mode
+# (b/w/e, dw, ciw, cs"' to change quotes, v for visual, vv opens the line in $EDITOR).
+# Cursor is a bar in insert mode and a block in normal mode.
+# Loaded before the bindings below so it doesn't wipe them ('sourcing' sets up its keys
+# right away instead of on the first prompt).
+ZVM_INIT_MODE=sourcing
+ZVM_LINE_INIT_MODE=i # every new prompt starts in insert mode, even after Enter in normal mode
+for f in /opt/homebrew/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
+         /usr/local/opt/zsh-vi-mode/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
+         /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh \
+         /usr/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh; do
+  [ -f "$f" ] && source "$f" && break
+done
 zstyle ':completion:*' menu select                 # Tab again to pick from the list with arrows
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' # lower case matches upper case
 zstyle ':completion:*:messages' format '%F{yellow}%d%f'   # e.g. "no justfile here"
