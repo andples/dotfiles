@@ -8,13 +8,13 @@
 #                  spare media         back  term  web   zed   claude
 #
 #   opt-m              back to the previous workspace
-#   opt-shift-<key>    send the focused window there and follow it (not claude: see below)
 #   opt-l / opt-u      previous / next window on this workspace
 #   opt-h              fullscreen          opt-comma   side by side <-> stacked
-#   opt-slash          service mode: rearrange, resize, float, reload
+#   opt-slash          service mode: then n/e/i/o/t/s sends the window to that workspace,
+#                      l/u reorders, -/= resizes, f floats, esc leaves (no Shift anywhere)
 #
 # Option shortcuts that were already taken and are deliberately left alone:
-#   opt-shift-o   Zed: Organize Imports        opt-shift-u   Zed: undo last agent reject
+#   opt-shift-*   nothing uses Shift (Zed has opt-shift-o/u, and it's awkward one-handed)
 #   opt-minus/equal  type en/em dashes (resize lives in service mode instead)
 #   opt-p         Claude Code model picker     opt-`         Ghostty quick terminal
 # Taken over on purpose: opt-o / opt-t (Claude Code fast mode / thinking, unused) and the
@@ -57,14 +57,6 @@ alt-t = 'workspace --auto-back-and-forth media'
 alt-s = 'workspace --auto-back-and-forth spare'
 alt-m = 'workspace-back-and-forth'
 
-# Send the focused window to a workspace and follow it. No alt-shift-o: Zed uses it, and
-# Claude's windows land on its workspace by themselves.
-alt-shift-n = 'move-node-to-workspace --focus-follows-window term'
-alt-shift-e = 'move-node-to-workspace --focus-follows-window web'
-alt-shift-i = 'move-node-to-workspace --focus-follows-window zed'
-alt-shift-t = 'move-node-to-workspace --focus-follows-window media'
-alt-shift-s = 'move-node-to-workspace --focus-follows-window spare'
-
 # Windows on this workspace. In accordion, left/right flips through the stack.
 alt-l = 'focus --boundaries-action wrap-around-the-workspace left'
 alt-u = 'focus --boundaries-action wrap-around-the-workspace right'
@@ -77,6 +69,13 @@ alt-slash = 'mode service'
 # Nothing here closes windows, and Backspace isn't bound, so Option-Backspace habits are safe.
 [mode.service.binding]
 esc = ['reload-config', 'mode main']
+# Send the focused window to a workspace and follow it: opt-/ then the workspace key.
+n = ['move-node-to-workspace --focus-follows-window term', 'mode main']
+e = ['move-node-to-workspace --focus-follows-window web', 'mode main']
+i = ['move-node-to-workspace --focus-follows-window zed', 'mode main']
+o = ['move-node-to-workspace --focus-follows-window claude', 'mode main']
+t = ['move-node-to-workspace --focus-follows-window media', 'mode main']
+s = ['move-node-to-workspace --focus-follows-window spare', 'mode main']
 l = ['move left', 'mode main']                       # move this window back in the stack
 u = ['move right', 'mode main']                      # ...or forward
 minus = 'resize smart -50'                           # stays in service mode: tap repeatedly
