@@ -65,10 +65,21 @@ alt-comma = 'layout tiles accordion'
 
 alt-slash = 'mode service'
 
-# Rare things. Each key does its job and drops back to normal; esc just leaves.
+# Rare things (opt-/). Each key does its job and drops back to normal, except - and =,
+# which stay so you can tap them repeatedly. esc, enter or opt-/ leave.
 # Nothing here closes windows, and Backspace isn't bound, so Option-Backspace habits are safe.
 [mode.service.binding]
 esc = ['reload-config', 'mode main']
+# Never stuck in here: opt-/ again leaves, and the usual opt-<workspace> keys still work
+# (and leave). Without these, every opt- key is dead until esc, which feels like a freeze.
+alt-slash = 'mode main'
+alt-n = ['workspace term', 'mode main']
+alt-e = ['workspace web', 'mode main']
+alt-i = ['workspace zed', 'mode main']
+alt-o = ['workspace claude', 'mode main']
+alt-t = ['workspace media', 'mode main']
+alt-s = ['workspace spare', 'mode main']
+alt-m = ['workspace-back-and-forth', 'mode main']
 # Send the focused window to a workspace and follow it: opt-/ then the workspace key.
 n = ['move-node-to-workspace --focus-follows-window term', 'mode main']
 e = ['move-node-to-workspace --focus-follows-window web', 'mode main']
