@@ -74,6 +74,7 @@ alt-comma = 'layout tiles accordion'
 alt-slash = 'mode service'
 
 # Rare things. Each key does its job and drops back to normal; esc just leaves.
+# Nothing here closes windows, and Backspace isn't bound, so Option-Backspace habits are safe.
 [mode.service.binding]
 esc = ['reload-config', 'mode main']
 l = ['move left', 'mode main']                       # move this window back in the stack
@@ -83,7 +84,6 @@ equal = 'resize smart +50'
 enter = 'mode main'
 r = ['flatten-workspace-tree', 'mode main']          # untangle the layout
 f = ['layout floating tiling', 'mode main']          # float / unfloat this window
-backspace = ['close-all-windows-but-current', 'mode main']
 
 # Where windows go when they open. The first matching rule wins.
 # Find an app's id with `aerospace list-apps`.
