@@ -169,9 +169,9 @@ if.window-title-regex-substring = 'Picture.in.Picture'
 run = 'layout floating'
 
 # Bindings name keys by QWERTY position. macOS here types Colemak-DH ANSI, so each letter
-# is pointed at the key that types it (read from the installed .keylayout), and
-# ctrl-alt-t means the key that types "t". AeroSpace has no Colemak-DH preset, and every
-# letter must be listed or the unlisted ones keep their QWERTY spot and collide.
+# is pointed at the key that types it (read from the installed .keylayout), so alt-n means
+# the key that types "n". AeroSpace has no Colemak-DH preset, and every letter must be
+# listed or the unlisted ones keep their QWERTY spot and collide.
 [key-mapping.key-notation-to-key-code]
 q = 'q'
 w = 'w'
