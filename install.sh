@@ -438,7 +438,7 @@ zed|any||Zed settings, keys and tasks
 direnv|any||direnv layout uv: activates the .venv in folders set up by uve
 ghostty|macos||Ghostty terminal settings, included from your own config
 karabiner|macos||Karabiner-Elements key remaps (Right Shift bracket layer, no Escape key)
-aerospace|macos||AeroSpace tiling window manager: one workspace per app, ctrl-alt shortcuts
+aerospace|macos||AeroSpace tiling window manager: one workspace per app on left Option + home row
 claude-rc|any||keep Claude Remote Control servers running, back after crashes and reboots
 notes|any||~/notes: Typst notes in your own repo (<you>/notes on GitHub), synced every 2 minutes
 peek|macos|personal|Peek Markdown viewer app (private repo, builds from source)'

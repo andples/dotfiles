@@ -107,7 +107,7 @@ itself, and a missing tool never makes it fail.
 | `direnv` | `~/.config/direnv/direnvrc`: `layout uv` for the `.envrc` that `uve` writes | where direnv is installed |
 | `ghostty` | `~/.config/ghostty/dotfiles.conf`, included from your own `~/.config/ghostty/config` | macOS, where Ghostty is installed |
 | `karabiner` | Karabiner-Elements key remaps: hold Right Shift for brackets, Escape key off, Command/Option swapped on one external keyboard (see [Karabiner](#karabiner)) | macOS, where Karabiner is installed |
-| `aerospace` | `~/.config/aerospace/aerospace.toml`: AeroSpace window manager, one lettered workspace per app, ctrl-alt shortcuts typed as Colemak-DH letters | macOS, where AeroSpace is installed |
+| `aerospace` | `~/.config/aerospace/aerospace.toml`: AeroSpace window manager, one workspace per app, left Option + home-row keys (Colemak-DH letters) | macOS, where AeroSpace is installed |
 | `claude-rc` | `claude-rc` in `~/.local/bin`, plus a background check every minute and at boot (systemd timer, or a launchd agent on macOS) that keeps Remote Control servers running (see below) | when picked |
 | `notes` | `notes` and `notes-sync` in `~/.local/bin`, Typst templates, a 2-minute sync timer (see [Notes](#notes)) | when picked |
 | `peek` | builds the Peek app (see [Peek](#peek)) | personal, macOS, when picked |

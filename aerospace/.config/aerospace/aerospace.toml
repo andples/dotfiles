@@ -1,30 +1,31 @@
 # AeroSpace: keyboard-driven windows and workspaces (https://nikitabobko.github.io/AeroSpace/guide)
 #
-# The idea: one monitor, few apps, each app on its own lettered workspace, every window
-# near-full-screen (accordion). Hold ctrl-alt and tap a letter to jump to an app; tap the
-# same letter again to jump back to where you were.
+# One monitor, few apps, each app on its own workspace, every window near full screen
+# (accordion). Hold left Option and tap a home-row key to jump to an app; the busiest
+# apps sit under the right hand. Keys are the letters typed on Colemak-DH:
 #
-#   ctrl-alt-t  terminal     ctrl-alt-e  editor     ctrl-alt-b  browser
-#   ctrl-alt-c  chat         ctrl-alt-m  media/misc ctrl-alt-1..3  spare (projects, one-offs)
-#   ctrl-alt-tab          previous workspace
-#   ctrl-alt-h/j/k/l      focus window (in accordion, h/l flip through the stack)
-#   ctrl-alt-shift-...    same keys, but take the focused window with you
-#   ctrl-alt-slash        side by side <-> stacked     ctrl-alt-f  fullscreen
-#   ctrl-alt-minus/equal  narrower / wider             ctrl-alt-semicolon  service mode
+#        a    r    s     t     g   |   m     n     e     i     o
+#                  spare media         back  term  web   zed   claude
 #
-# Why ctrl-alt and not plain alt like most configs: Ghostty treats left Option as Alt, so
-# alt-letter belongs to the shell (word jumps) and Claude Code. ctrl-alt is free there.
-# Rectangle uses ctrl-alt too: quit it or turn its shortcuts off while trying this.
+#   opt-m              back to the previous workspace
+#   opt-shift-<key>    send the focused window there and follow it (not claude: see below)
+#   opt-l / opt-u      previous / next window on this workspace
+#   opt-h              fullscreen          opt-comma   side by side <-> stacked
+#   opt-slash          service mode: rearrange, resize, float, reload
 #
-# Keys are written as the letters you type on Colemak-DH, not QWERTY positions (see the
-# key-mapping table at the bottom).
+# Option shortcuts that were already taken and are deliberately left alone:
+#   opt-shift-o   Zed: Organize Imports        opt-shift-u   Zed: undo last agent reject
+#   opt-minus/equal  type en/em dashes (resize lives in service mode instead)
+#   opt-p         Claude Code model picker     opt-`         Ghostty quick terminal
+# Taken over on purpose: opt-o / opt-t (Claude Code fast mode / thinking, unused) and the
+# accent dead keys on e, i, n, u.
 
 config-version = 2
 start-at-login = false
 auto-reload-config = true
 
 # Every window gets the whole screen; others on the same workspace stack behind it and
-# peek out by accordion-padding px. ctrl-alt-slash splits them side by side instead.
+# peek out by accordion-padding px. opt-comma splits them side by side instead.
 default-root-container-layout = 'accordion'
 default-root-container-orientation = 'auto'
 accordion-padding = 16
@@ -48,84 +49,72 @@ gaps.outer.right = 8
 
 [mode.main.binding]
 # Apps. --auto-back-and-forth: pressing the key of the workspace you're on goes back.
-ctrl-alt-t = 'workspace --auto-back-and-forth T'
-ctrl-alt-e = 'workspace --auto-back-and-forth E'
-ctrl-alt-b = 'workspace --auto-back-and-forth B'
-ctrl-alt-c = 'workspace --auto-back-and-forth C'
-ctrl-alt-m = 'workspace --auto-back-and-forth M'
-ctrl-alt-1 = 'workspace --auto-back-and-forth 1'
-ctrl-alt-2 = 'workspace --auto-back-and-forth 2'
-ctrl-alt-3 = 'workspace --auto-back-and-forth 3'
-ctrl-alt-tab = 'workspace-back-and-forth'
+alt-n = 'workspace --auto-back-and-forth term'
+alt-e = 'workspace --auto-back-and-forth web'
+alt-i = 'workspace --auto-back-and-forth zed'
+alt-o = 'workspace --auto-back-and-forth claude'
+alt-t = 'workspace --auto-back-and-forth media'
+alt-s = 'workspace --auto-back-and-forth spare'
+alt-m = 'workspace-back-and-forth'
 
-# Send the focused window to a workspace and follow it.
-ctrl-alt-shift-t = 'move-node-to-workspace --focus-follows-window T'
-ctrl-alt-shift-e = 'move-node-to-workspace --focus-follows-window E'
-ctrl-alt-shift-b = 'move-node-to-workspace --focus-follows-window B'
-ctrl-alt-shift-c = 'move-node-to-workspace --focus-follows-window C'
-ctrl-alt-shift-m = 'move-node-to-workspace --focus-follows-window M'
-ctrl-alt-shift-1 = 'move-node-to-workspace --focus-follows-window 1'
-ctrl-alt-shift-2 = 'move-node-to-workspace --focus-follows-window 2'
-ctrl-alt-shift-3 = 'move-node-to-workspace --focus-follows-window 3'
+# Send the focused window to a workspace and follow it. No alt-shift-o: Zed uses it, and
+# Claude's windows land on its workspace by themselves.
+alt-shift-n = 'move-node-to-workspace --focus-follows-window term'
+alt-shift-e = 'move-node-to-workspace --focus-follows-window web'
+alt-shift-i = 'move-node-to-workspace --focus-follows-window zed'
+alt-shift-t = 'move-node-to-workspace --focus-follows-window media'
+alt-shift-s = 'move-node-to-workspace --focus-follows-window spare'
 
-# Windows within a workspace, vim letters.
-ctrl-alt-h = 'focus --boundaries-action wrap-around-the-workspace left'
-ctrl-alt-j = 'focus down'
-ctrl-alt-k = 'focus up'
-ctrl-alt-l = 'focus --boundaries-action wrap-around-the-workspace right'
-ctrl-alt-shift-h = 'move left'
-ctrl-alt-shift-j = 'move down'
-ctrl-alt-shift-k = 'move up'
-ctrl-alt-shift-l = 'move right'
+# Windows on this workspace. In accordion, left/right flips through the stack.
+alt-l = 'focus --boundaries-action wrap-around-the-workspace left'
+alt-u = 'focus --boundaries-action wrap-around-the-workspace right'
+alt-h = 'fullscreen'
+alt-comma = 'layout tiles accordion'
 
-ctrl-alt-slash = 'layout tiles accordion'
-ctrl-alt-f = 'fullscreen'
-ctrl-alt-minus = 'resize smart -50'
-ctrl-alt-equal = 'resize smart +50'
-
-ctrl-alt-semicolon = 'mode service'
+alt-slash = 'mode service'
 
 # Rare things. Each key does its job and drops back to normal; esc just leaves.
 [mode.service.binding]
 esc = ['reload-config', 'mode main']
+l = ['move left', 'mode main']                       # move this window back in the stack
+u = ['move right', 'mode main']                      # ...or forward
+minus = 'resize smart -50'                           # stays in service mode: tap repeatedly
+equal = 'resize smart +50'
+enter = 'mode main'
 r = ['flatten-workspace-tree', 'mode main']          # untangle the layout
 f = ['layout floating tiling', 'mode main']          # float / unfloat this window
 backspace = ['close-all-windows-but-current', 'mode main']
-h = ['join-with left', 'mode main']                  # pair with a neighbour in a sub-split
-j = ['join-with down', 'mode main']
-k = ['join-with up', 'mode main']
-l = ['join-with right', 'mode main']
 
 # Where windows go when they open. The first matching rule wins.
 # Find an app's id with `aerospace list-apps`.
 [[on-window-detected]]
 if.app-id = 'com.mitchellh.ghostty'
 # 'layout tiling' is Ghostty's documented fix for its native tabs showing up as windows
-run = ['layout tiling', 'move-node-to-workspace T']
+run = ['layout tiling', 'move-node-to-workspace term']
 
 [[on-window-detected]]
 if.app-id = 'dev.zed.Zed'
-run = 'move-node-to-workspace E'
+run = 'move-node-to-workspace zed'
 
 [[on-window-detected]]
 if.app-id = 'app.zen-browser.zen'
-run = 'move-node-to-workspace B'
+run = 'move-node-to-workspace web'
 
 [[on-window-detected]]
 if.app-id = 'company.thebrowser.Browser'
-run = 'move-node-to-workspace B'
+run = 'move-node-to-workspace web'
 
 [[on-window-detected]]
 if.app-id = 'com.anthropic.claudefordesktop'
-run = 'move-node-to-workspace C'
+run = 'move-node-to-workspace claude'
 
 [[on-window-detected]]
 if.app-id = 'com.hnc.Discord'
-run = 'move-node-to-workspace M'
+run = 'move-node-to-workspace media'
 
 [[on-window-detected]]
 if.app-id = 'com.spotify.client'
-run = 'move-node-to-workspace M'
+run = 'move-node-to-workspace media'
 
 # Self-built menu bar apps: popups with dimmed backdrops (Peek, utheme), a borderless
 # near-full-screen viewer (uview), a switcher panel and settings windows (Leap, upomo).
