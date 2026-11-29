@@ -21,6 +21,7 @@ Every helper works the same in bash and zsh. Fork it and make it yours.
 - `gco`: git checkout, or pick a branch with fzf
 - `mkcd`: make a folder and cd into it · `path`: `$PATH` one entry per line
 - `port N` / `killport N`: show or kill what's listening on a port
+- `sshmux HOST`: ssh into a tmux session there, so it survives the connection dropping
 - `serve [port]`: HTTP server in the current folder
 - `extract`: unpack any archive · `compress`: make a `.tar.gz`
 - `venv`: activate the folder's venv · `uve`: set up a uv project with a direnv `.envrc`
@@ -247,6 +248,22 @@ command and folder on the server (`server:~/project`). `ports 5173` shows just o
 skips asking each server for its title. To free a port: `port 5173` shows what's listening,
 `killport 5173` stops it (local servers only).
 
+## Junk at the prompt after SSH drops
+
+If an SSH session running a full-screen program (Claude Code, nvim, htop...) dies without
+it exiting, for example because the Mac locked and went to sleep, the terminal is left with
+that program's modes switched on: mouse tracking, focus events, the kitty keyboard protocol.
+Ghostty then reports every mouse move and key to your local shell, which prints them as
+text like `35;142;38M` or `997;2n`.
+
+- Both shells switch those modes off before every prompt (`_dotfiles_reset_modes` in
+  `shared.sh`), so the junk stops as soon as you're back at a local prompt. `reset` does the
+  same by hand anywhere else.
+- `sshmux HOST` connects to a tmux session called `main` on HOST, starting it if needed
+  (`sshmux HOST work` for another name). The program keeps running when the connection
+  drops; run `sshmux HOST` again to get back to it. If HOST has no tmux, it's a plain
+  login shell. For a short name, add an alias to `local.sh`, e.g. `alias box='sshmux box'`.
+
 ## Menu bar stuck in full-screen apps (macOS)
 
 Sometimes, after a display is plugged in or out, full-screen apps keep the menu bar and the
@@ -281,6 +298,7 @@ if they exist, so they can override anything:
 | What | Where |
 |---|---|
 | Machine-only aliases, functions, exports | `~/.config/shell/local.sh` |
+| Machine-only notes for AI agents (folder layout etc.) | `~/.config/agents/local.md` |
 | API keys and other secrets (`chmod 600`) | `~/.config/shell/secrets.sh` |
 | SSH hosts and usernames | `~/.ssh/config` |
 | Git name, email, credential helpers | `~/.config/git/config` |
@@ -288,6 +306,10 @@ if they exist, so they can override anything:
 
 The prompt starts with a short machine name: `mac` on macOS, `oma` on Omarchy, otherwise
 the hostname. Set `export MACHINE_NAME=...` in `local.sh` to change it.
+
+To leave macOS's standard folders (Desktop, Documents, Downloads, ...) out of `ls` in your
+home folder, set `export LS_HIDE_HOME_DIRS=1` in `local.sh`. Set it to an eza glob such as
+`'Desktop|Music'` to choose the folders yourself. Other folders list as normal.
 
 `send` copies files to another machine and lets you fuzzy-pick both the local files and the
 remote folder. Give the machine a nickname in `~/.ssh/config` and set

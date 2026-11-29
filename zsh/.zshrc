@@ -64,8 +64,6 @@ alias c='clear'
 alias n='nvim'
 t() { tree -L "${1:-2}"; }
 
-alias cc='cd ~/claude-scratch && claude'
-
 # Aliases, functions and tool setup shared with bash. It loads this machine's
 # private ~/.config/shell/local.sh and secrets.sh last, so they can override anything.
 [ -f ~/.config/shell/shared.sh ] && source ~/.config/shell/shared.sh

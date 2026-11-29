@@ -5,6 +5,21 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 if [ -n "$ZSH_VERSION" ]; then _sh=zsh; else _sh=bash; fi
 
+# Before each prompt, switch off terminal modes a TUI may have left on: mouse tracking,
+# focus events, light/dark notifications, the kitty keyboard protocol. If an SSH session
+# running one (e.g. Claude Code) dies, say when the Mac sleeps, the modes stay on and mouse
+# moves type junk like `35;142;38M` at the prompt. Nothing at a prompt uses them.
+_dotfiles_reset_modes() {
+  [ -t 1 ] && printf '\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1004l\033[?2031l\033[<u'
+  return 0
+}
+if [ "$_sh" = zsh ]; then
+  precmd_functions+=(_dotfiles_reset_modes)
+else
+  case $PROMPT_COMMAND in *_dotfiles_reset_modes*) ;;
+    *) PROMPT_COMMAND="_dotfiles_reset_modes${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;; esac
+fi
+
 # Short machine name, shown at the start of the prompt.
 # Override with `export MACHINE_NAME=...` in ~/.config/shell/local.sh.
 if [ -z "$MACHINE_NAME" ]; then
@@ -69,7 +84,24 @@ if [ -z "$OMARCHY_PATH" ]; then
   alias ....='cd ../../..'
 
   if have eza; then
-    alias ls='eza -lh --group-directories-first --icons=auto'
+    # Optional: set LS_HIDE_HOME_DIRS in local.sh to leave folders out when listing $HOME.
+    # 1 hides the macOS ones (Desktop, Documents, ...); any other value is an eza ignore
+    # glob, e.g. 'Desktop|Music'. Listing any other folder is unchanged.
+    _dotfiles_ls() {
+      local a dir= paths=0 glob
+      for a in "$@"; do
+        case $a in -*) ;; *) paths=$((paths + 1)); dir=$a ;; esac
+      done
+      if [ -n "$LS_HIDE_HOME_DIRS" ] && [ "$paths" -le 1 ] &&
+        [ "$(cd "${dir:-.}" 2>/dev/null && pwd -P)" = "$(cd "$HOME" && pwd -P)" ]; then
+        glob=$LS_HIDE_HOME_DIRS
+        [ "$glob" = 1 ] && glob='Applications|Desktop|Documents|Downloads|Library|Movies|Music|Pictures|Public'
+        eza -lh --group-directories-first --icons=auto -I "$glob" "$@"
+      else
+        eza -lh --group-directories-first --icons=auto "$@"
+      fi
+    }
+    alias ls='_dotfiles_ls'
     alias lsa='ls -a'
     alias lt='eza --tree --level=2 --long --icons --git'
   fi
@@ -126,6 +158,14 @@ alias gsend='git add -A && git commit -m wip && git push'
 have csvlens && alias csv='csvlens'
 
 # --- Functions ---
+
+# ssh into a machine's tmux session, starting it if needed: sshmux HOST [SESSION]
+# Whatever runs there (Claude Code, a build) survives the connection dropping; run it
+# again to pick up where you were. Without tmux on the other side it's a plain login shell.
+sshmux() {
+  [ -n "$1" ] || { echo "usage: sshmux HOST [SESSION]" >&2; return 1; }
+  ssh -t "$1" "command -v tmux >/dev/null && exec tmux new -A -s '${2:-main}'; exec \"\$SHELL\" -l"
+}
 
 # fuzzy search recently opened nvim files (Esc does nothing)
 nf() {
