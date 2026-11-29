@@ -250,19 +250,27 @@ skips asking each server for its title. To free a port: `port 5173` shows what's
 ## Menu bar stuck in full-screen apps (macOS)
 
 Sometimes, after a display is plugged in or out, full-screen apps keep the menu bar and the
-window's title bar showing at the top until a reboot. macOS's MenuBarAgent misses the display
-change (WindowServer logs `com.apple.menubaragent) did not respond`) and keeps the menu bar marked
-as visible. Restarting MenuBarAgent fixes it; macOS relaunches it at once.
+window's title bar showing at the top until a reboot. macOS's MenuBarAgent ends up with the
+menu bar marked as visible. It fails in two ways:
+
+- **Logged:** it misses the display change, and WindowServer logs
+  `com.apple.menubaragent) did not respond`.
+- **Silent:** it answers in time but still gets it wrong, with nothing logged. Seen when a
+  monitor was connected as the Mac woke from sleep.
+
+Restarting MenuBarAgent fixes both; macOS relaunches it at once.
 
 - `fixmenubar` restarts it now; then take the app out of full screen and back in.
-- `fixmenubar install` does it automatically: a login agent waits for that one log message
-  (doing nothing otherwise) and restarts MenuBarAgent when it appears.
+- `fixmenubar install` does it automatically: a login agent waits on the system log (doing
+  nothing otherwise) and restarts MenuBarAgent about 3 seconds after every display is plugged
+  in or out, once per change. The menu bar flickers for about a second when it does.
 - `fixmenubar status` shows whether the agent is running and what it last did; everything it
   sees and does goes to `~/Library/Logs/fixmenubar.log`. `fixmenubar uninstall` removes it.
 
-If the bar gets stuck and the log shows nothing new, something other than a display change
-caused it: run `fixmenubar` by hand, and look in `log show --last 1h --predicate 'process ==
-"MenuBarAgent"'` for what happened. Others have reported the same thing on macOS 27:
+If the bar gets stuck and the log shows no restart just before it, something other than a
+display change caused it: run `fixmenubar` by hand, and look in
+`log show --last 1h --predicate 'process == "MenuBarAgent"'` for what happened. Others have
+reported the same thing on macOS 27:
 [dimble #166](https://github.com/fif7y/dimble/issues/166) (fixed by restarting MenuBarAgent).
 
 ## Your own settings and secrets

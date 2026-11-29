@@ -1,13 +1,16 @@
 #!/bin/sh
 # fixmenubar (macOS): unstick the menu bar in full-screen apps.
 #
-# When a display is plugged in or out, macOS's MenuBarAgent sometimes misses the change
-# (WindowServer logs "com.apple.menubaragent) did not respond") and from then on keeps the
-# menu bar showing in full-screen apps, until a reboot. Restarting MenuBarAgent fixes it;
-# macOS relaunches it at once. Seen on macOS 27; the full story is in the README.
+# When a display is plugged in or out, macOS's MenuBarAgent sometimes ends up keeping the
+# menu bar showing in full-screen apps, until a reboot. Sometimes it misses the change
+# (WindowServer logs "com.apple.menubaragent) did not respond"), but it can also go wrong
+# with nothing logged (seen when a monitor was connected as the Mac woke from sleep).
+# Restarting MenuBarAgent fixes it; macOS relaunches it at once. Seen on macOS 27; the full
+# story is in the README.
 #
 #   fixmenubar            restart MenuBarAgent now (then leave and re-enter full screen)
-#   fixmenubar install    do it automatically: a login agent waits for that one log message
+#   fixmenubar install    do it automatically: a login agent restarts it after every display
+#                         being plugged in or out (the menu bar flickers for about a second)
 #   fixmenubar uninstall  remove the agent
 #   fixmenubar status     is the agent running, and the last things it did
 #   fixmenubar log        follow its log (~/Library/Logs/fixmenubar.log)
@@ -19,6 +22,11 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG=${FIXMENUBAR_LOG:-$HOME/Library/Logs/fixmenubar.log}
 # the exact message: "  - Connection 373139 (PID 630, com.apple.menubaragent) did not respond"
 MATCH='com.apple.menubaragent) did not respond'
+# WindowServer also logs every display plugged in or out, as a "[ Display:Config ]" line that
+# ends in "added" ("    added") or "removed" ("  display 0x3 removed")
+PREDICATE="process == \"WindowServer\" AND (eventMessage CONTAINS \"$MATCH\" OR
+  (eventMessage CONTAINS \"Display:Config\" AND
+   (eventMessage ENDSWITH \" added\" OR eventMessage ENDSWITH \" removed\")))"
 
 [ "$(uname)" = Darwin ] || { echo "fixmenubar: macOS only" >&2; exit 1; }
 
@@ -48,22 +56,30 @@ restart() { # restart WHY
   fi
 }
 
-# Reads `log stream` lines; restarts MenuBarAgent for each miss, at most once every 30 s
-# (one display change can log it more than once).
+# Reads `log stream` lines; restarts MenuBarAgent once per display change. One change logs
+# several lines (an unplug can log "removed", "added" and a miss within a second), so a line
+# from before the last restart is already covered by it and is skipped.
 handle() {
   last=0
   while IFS= read -r line; do
     # only WindowServer's own messages (log stream's "Filtering ..." header repeats the text)
-    case $line in *"WindowServer["*"$MATCH"*) ;; *) continue ;; esac
-    now=$(date +%s)
+    case $line in
+      *"WindowServer["*"$MATCH"*) why="display change missed" ;;
+      *"WindowServer["*"Display:Config"*" added") why="display added" ;;
+      *"WindowServer["*"Display:Config"*" removed") why="display removed" ;;
+      *) continue ;;
+    esac
     note "seen: $line"
-    if [ $((now - last)) -lt 30 ]; then
-      note "  restarted it $((now - last))s ago, skipping"
+    # the line's own time ("2026-11-29 18:10:57.599 ..."), or now if it can't be read
+    at=$(date -j -f '%Y-%m-%d %H:%M:%S' "$(printf '%.19s' "$line")" +%s 2>/dev/null) ||
+      at=$(date +%s)
+    if [ "$at" -le "$last" ]; then
+      note "  already covered by the restart $((last - at))s after it, skipping"
       continue
     fi
-    last=$now
-    sleep 2 # let the display change finish first
-    restart "display change missed" || true
+    sleep 3 # let the display change finish first
+    restart "$why" || true
+    last=$(date +%s)
   done
 }
 
@@ -73,9 +89,8 @@ case ${1:-now} in
     restart "by hand" && echo "MenuBarAgent restarted: take the app out of full screen and back in" ;;
   watch)
     mkdir -p "$(dirname "$LOG")"
-    note "watching for MenuBarAgent missing a display change (pid $$)"
-    /usr/bin/log stream --style compact --predicate \
-      "process == \"WindowServer\" AND eventMessage CONTAINS \"$MATCH\"" | handle
+    note "watching for displays being plugged in or out (pid $$)"
+    /usr/bin/log stream --style compact --predicate "$PREDICATE" | handle
     note "log stream ended (status $?), launchd will start the watch again" ;;
   handle) handle ;; # for testing: feed it lines on stdin (with FIXMENUBAR_DRY=1)
   install)
@@ -108,7 +123,7 @@ EOF
     mv "$tmp" "$PLIST"
     launchctl bootout "$domain/$LABEL" 2>/dev/null
     launchctl bootstrap "$domain" "$PLIST" || { echo "fixmenubar: launchctl bootstrap failed" >&2; exit 1; }
-    echo "fixmenubar: installed; it starts at login and fixes the menu bar after display changes"
+    echo "fixmenubar: installed; it starts at login and restarts MenuBarAgent after display changes"
     echo "  log: $LOG" ;;
   uninstall)
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
@@ -125,6 +140,6 @@ EOF
     echo "MenuBarAgent pid: $(agent_pid)"
     [ -f "$LOG" ] && { echo; tail -n 8 "$LOG"; } ;;
   log) touch "$LOG"; exec tail -n 30 -f "$LOG" ;;
-  -h|--help|help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "fixmenubar: unknown command $1 (try fixmenubar help)" >&2; exit 2 ;;
 esac
