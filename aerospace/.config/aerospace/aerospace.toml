@@ -5,7 +5,7 @@
 # apps sit under the right hand. Keys are the letters typed on Colemak-DH:
 #
 #        a    r    s     t     g   |   m     n     e     i     o
-#                  spare media         back  term  web   zed   claude
+#                  spare media         back  term  claude zed   web
 #
 #   opt-m              back to the previous workspace
 #   opt-y              the other screen (spare = the MacBook screen when an external is plugged in)
@@ -58,9 +58,9 @@ gaps.outer.right = 8
 [mode.main.binding]
 # Apps. --auto-back-and-forth: pressing the key of the workspace you're on goes back.
 alt-n = 'workspace --auto-back-and-forth term'
-alt-e = 'workspace --auto-back-and-forth web'
+alt-e = 'workspace --auto-back-and-forth claude'
 alt-i = 'workspace --auto-back-and-forth zed'
-alt-o = 'workspace --auto-back-and-forth claude'
+alt-o = 'workspace --auto-back-and-forth web'
 alt-t = 'workspace --auto-back-and-forth media'
 alt-s = 'workspace --auto-back-and-forth spare'
 alt-m = 'workspace-back-and-forth'
@@ -83,17 +83,17 @@ esc = ['reload-config', 'mode main']
 # (and leave). Without these, every opt- key is dead until esc, which feels like a freeze.
 alt-slash = 'mode main'
 alt-n = ['workspace term', 'mode main']
-alt-e = ['workspace web', 'mode main']
+alt-e = ['workspace claude', 'mode main']
 alt-i = ['workspace zed', 'mode main']
-alt-o = ['workspace claude', 'mode main']
+alt-o = ['workspace web', 'mode main']
 alt-t = ['workspace media', 'mode main']
 alt-s = ['workspace spare', 'mode main']
 alt-m = ['workspace-back-and-forth', 'mode main']
 # Send the focused window to a workspace and follow it: opt-/ then the workspace key.
 n = ['move-node-to-workspace --focus-follows-window term', 'mode main']
-e = ['move-node-to-workspace --focus-follows-window web', 'mode main']
+e = ['move-node-to-workspace --focus-follows-window claude', 'mode main']
 i = ['move-node-to-workspace --focus-follows-window zed', 'mode main']
-o = ['move-node-to-workspace --focus-follows-window claude', 'mode main']
+o = ['move-node-to-workspace --focus-follows-window web', 'mode main']
 t = ['move-node-to-workspace --focus-follows-window media', 'mode main']
 s = ['move-node-to-workspace --focus-follows-window spare', 'mode main']
 l = ['move left', 'mode main']                       # move this window back in the stack
