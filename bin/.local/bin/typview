@@ -14,6 +14,8 @@
 # only while Zed is active with a .typ file in front, and quits a minute after you leave
 # Typst or when Zed quits. Closed, it stays loaded (hidden) for 5 minutes, so opening it
 # again is instant. It needs LocalView in System Settings > Privacy > Accessibility.
+# With AeroSpace running, that Zed window floats while the pane is open, so AeroSpace
+# doesn't stretch it back over the pane (TYPVIEW_AEROSPACE=off: don't).
 # Linux: a Chromium app window if there is one (no browser controls), else the default
 # browser; Omarchy's tiling puts it beside Zed.
 set -u
@@ -116,5 +118,7 @@ PLIST
   sign_app || echo "typview: couldn't sign LocalView: macOS asks for its Accessibility access again" >&2
 fi
 
-# LocalView places itself beside Zed, on launch and when opened again. -g: Zed keeps focus
-open -g -a "$app" --args "$url"
+# LocalView places itself beside Zed, on launch and when opened again. -g: Zed keeps focus.
+# Under AeroSpace it floats that Zed window while open; TYPVIEW_AEROSPACE=off stops that
+# (read at launch: close LocalView from its menu bar icon for a change to take effect).
+open -g -a "$app" --args "$url" "--aerospace=${TYPVIEW_AEROSPACE:-auto}"
