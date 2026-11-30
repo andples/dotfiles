@@ -27,6 +27,12 @@
 // theme carries over), and scrolling stops at the edges instead of bouncing into grey.
 //
 // Keys (after clicking the pane): Cmd-R reload, Cmd-+ / Cmd-- / Cmd-0 zoom, Cmd-W close.
+//
+// With the AeroSpace tiling window manager running, the Zed window it sits beside floats
+// while the pane shows (`aerospace layout floating`), and tiles again when it closes.
+// Otherwise AeroSpace keeps stretching Zed back over the pane and the two fight, resizing
+// the preview over and over. Without AeroSpace nothing changes. `--aerospace=off` (from
+// `TYPVIEW_AEROSPACE=off` in typview) turns this off.
 import AppKit
 import WebKit
 
@@ -37,6 +43,7 @@ let quitAfterHidden = 300.0  // seconds closed with `space p` before really quit
 // where `typview` finds the running LocalView to signal (cheaper than looking it up)
 let pidFile = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("pid").path
 let quitAfterOffline = 10  // failed server checks in a row
+let aerospaceOff = CommandLine.arguments.contains("--aerospace=off")
 
 // A pane that can take keys (for Cmd-R etc.) without activating the app
 final class Pane: NSPanel {
@@ -74,6 +81,37 @@ func axSetWidth(_ win: AXUIElement, _ frame: CGRect, _ width: CGFloat) {
   if let v = AXValueCreate(.cgSize, &s) { AXUIElementSetAttributeValue(win, kAXSizeAttribute as CFString, v) }
 }
 
+// ── AeroSpace: float Zed's window while the pane is beside it ──
+// The window's CGWindowID, which is also AeroSpace's window id (a private but long-stable call)
+@_silgen_name("_AXUIElementGetWindow")
+func _AXUIElementGetWindow(_ el: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
+
+func windowID(_ win: AXUIElement) -> CGWindowID? {
+  var id: CGWindowID = 0
+  return _AXUIElementGetWindow(win, &id) == .success && id != 0 ? id : nil
+}
+
+// The aerospace command, only while AeroSpace is running (and not turned off)
+func aerospaceCLI() -> String? {
+  guard !aerospaceOff,
+    !NSRunningApplication.runningApplications(withBundleIdentifier: "bobko.aerospace").isEmpty
+  else { return nil }
+  return ["/opt/homebrew/bin/aerospace", "/usr/local/bin/aerospace"]
+    .first { FileManager.default.isExecutableFile(atPath: $0) }
+}
+
+// `aerospace layout <layout> --window-id <id>`, waiting for it (it takes a few ms)
+func aerospaceLayout(_ id: CGWindowID, _ layout: String) {
+  guard let cli = aerospaceCLI() else { return }
+  let p = Process()
+  p.executableURL = URL(fileURLWithPath: cli)
+  p.arguments = ["layout", layout, "--window-id", String(id)]
+  p.standardOutput = FileHandle.nullDevice
+  p.standardError = FileHandle.nullDevice
+  guard (try? p.run()) != nil else { return }
+  p.waitUntilExit()
+}
+
 func axTitle(_ win: AXUIElement) -> String? {
   var t: CFTypeRef?
   AXUIElementCopyAttributeValue(win, kAXTitleAttribute as CFString, &t)
@@ -89,6 +127,7 @@ final class Delegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
   var offline = 0
   var placedBesideZed = false
   var besideZed: AXUIElement?  // the Zed window the pane sits beside, widened again on close
+  var floatedZed: CGWindowID?  // that window, if we floated it in AeroSpace: tiled again on close
   var status: NSStatusItem!
   var live = true
   var signals: [DispatchSourceSignal] = []
@@ -194,7 +233,9 @@ final class Delegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
   // Zed keeps the left part of its screen, the pane gets the rest
   func layout() {
     guard let primary = NSScreen.screens.first else { return }
-    guard let win = zedWindow(), let z = axFrame(win) else {
+    let front = zedWindow()
+    if let front { floatInAerospace(front) }
+    guard let win = front, let z = axFrame(win) else {
       // can't see Zed yet (no Accessibility): right half of the screen, never over the editor
       let area = (NSScreen.main ?? primary).visibleFrame
       pane.setFrame(NSRect(x: area.midX, y: area.minY, width: area.width / 2, height: area.height), display: true)
@@ -213,6 +254,15 @@ final class Delegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
       left = zed.minX + half
     }
     pane.setFrame(NSRect(x: left, y: zed.minY, width: area.maxX - left, height: zed.height), display: true)
+  }
+
+  // Under AeroSpace, take Zed's window out of tiling so resizing it sticks (read its frame
+  // after this: floating can move it)
+  func floatInAerospace(_ win: AXUIElement) {
+    guard let id = windowID(win), id != floatedZed, aerospaceCLI() != nil else { return }
+    if let old = floatedZed { aerospaceLayout(old, "tiling") }  // moved to another Zed window
+    aerospaceLayout(id, "floating")
+    floatedZed = id
   }
 
   @objc func reloadPreview() { web.reload() }
@@ -271,6 +321,11 @@ final class Delegate: NSObject, NSApplicationDelegate, WKNavigationDelegate {
   }
 
   func widenZed() {
+    // then back into AeroSpace's tiling, which sizes it again (even if the window is gone)
+    defer {
+      if let id = floatedZed { aerospaceLayout(id, "tiling") }
+      floatedZed = nil
+    }
     guard let win = besideZed, let z = axFrame(win), let primary = NSScreen.screens.first else { return }
     let zed = NSRect(x: z.minX, y: primary.frame.height - z.maxY, width: z.width, height: z.height)
     let screen = NSScreen.screens.first { $0.frame.intersects(zed) } ?? primary
