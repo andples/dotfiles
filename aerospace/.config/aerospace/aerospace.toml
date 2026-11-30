@@ -26,11 +26,13 @@ config-version = 2
 start-at-login = false
 auto-reload-config = true
 
-# Every window gets the whole screen; others on the same workspace stack behind it and
-# peek out by accordion-padding px. opt-comma splits them side by side instead.
+# Every window gets the whole screen; others on the same workspace stack behind it.
+# opt-comma splits them side by side instead. No padding (peeking edges): with it, each
+# window in the stack gets a different size, and Ghostty's tabs (each one a window to
+# AeroSpace) resize the terminal every time you switch tab.
 default-root-container-layout = 'accordion'
 default-root-container-orientation = 'auto'
-accordion-padding = 16
+accordion-padding = 0
 enable-normalization-flatten-containers = true
 enable-normalization-opposite-orientation-for-nested-containers = true
 
