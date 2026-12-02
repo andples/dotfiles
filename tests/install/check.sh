@@ -522,7 +522,9 @@ check_scripts() {
     (cd "$H" && env -i $(shell_env) PATH="$H/.local/bin:$BASE_PATH" timeout 10 "$interp" "$f" $args) \
       > "$H.sout" 2> "$H.serr" < /dev/null
     s=$?
-    if [ $s -ge 124 ] || grep -qE 'syntax error|unbound variable|command not found|: not found|Traceback|bad substitution|unexpected' "$H.serr"; then
+    if [ "$args" = --help ] && [ $s != 0 ]; then
+      bad "$name --help: exit $s"; indent < "$H.serr" | head -n 5; bad_n=1
+    elif [ $s -ge 124 ] || grep -qE 'syntax error|unbound variable|command not found|: not found|Traceback|bad substitution|unexpected' "$H.serr"; then
       bad "$name $args: exit $s"; indent < "$H.serr" | head -n 10; bad_n=1
     fi
   done
