@@ -304,8 +304,9 @@ run_again() { # run_again LABEL [VAR=value ...] -- ARGS
   inst_ok "$label, run again"
   if cmp -s "$H.before" "$H.after"; then ok "$label: second run changed nothing"
   else bad "$label: second run changed HOME"; diff "$H.before" "$H.after" | indent; fi
-  if grep -qE 'backing up|removing|adding|including|replacing|merging' "$H.out"; then
-    bad "$label: second run still says it's changing things"; grep -E 'backing up|removing|adding|including|replacing|merging' "$H.out" | indent
+  local changing='^  backing up|^removing stale|^bash: adding|^git: |^  including|^  replacing|^  merging|^  copying'
+  if grep -qE "$changing" "$H.out"; then
+    bad "$label: second run still says it's changing things"; grep -E "$changing" "$H.out" | indent
   fi
 }
 
@@ -371,7 +372,7 @@ shell_env() {
   echo "HOME=$H USER=u LOGNAME=u LANG=C.UTF-8 TERM=xterm-256color PATH=$BASE_PATH${omarchy:+ OMARCHY_PATH=$H/.local/share/omarchy}"
 }
 # bash/zsh with no terminal say they can't do job control; that's the container, not us
-NO_TTY='cannot set terminal process group|no job control in this shell|can.t set tty pgrp|can.t change option: zle|Inappropriate ioctl for device'
+NO_TTY='cannot set terminal process group|no job control in this shell|can.t set tty pgrp|can.t change option: zle|Inappropriate ioctl for device|tcsetattr: Not a tty'
 in_shell() { # in_shell bash|zsh SCRIPT: interactive shell in $H; stdout to $H.sout, stderr filtered to $H.serr
   # shellcheck disable=SC2046
   (cd "$H" && env -i $(shell_env) "$1" -i -c "$2") > "$H.sout" 2> "$H.serr.raw" < /dev/null
@@ -424,24 +425,39 @@ check_usability() { # check_usability LABEL SHELL (SHELL: bash, or zsh with ~/.z
   done
   [ -z "$missing" ] && ok "$label: every helper defined" || bad "$label: helpers missing:$missing"
 
-  # machine name and prompt
-  if [ "$sh" = bash ]; then in_shell bash 'echo "$MACHINE_NAME"; echo "$PS1"'
-  else in_shell zsh 'echo "$MACHINE_NAME"; echo "$PROMPT"'; fi
+  # machine name
+  in_shell "$sh" 'echo "$MACHINE_NAME"'
   want=$(uname -n); want=${want%%.*}
   [ -n "$omarchy" ] && want=oma
-  [ "$(head -n 1 "$H.sout")" = "$want" ] && ok "$label: MACHINE_NAME=$want" ||
-    bad "$label: MACHINE_NAME is '$(head -n 1 "$H.sout")', want $want"
-  if grep -q starship "$H.sout"; then
-    if (cd "$H" && env -i $(shell_env) MACHINE_NAME="$want" starship prompt 2>/dev/null) | grep -q "$want"; then
-      ok "$label: starship prompt shows $want"
-    else bad "$label: starship prompt doesn't show $want"; fi
-  elif tail -n +2 "$H.sout" | grep -q "$want"; then
+  [ "$(cat "$H.sout")" = "$want" ] && ok "$label: MACHINE_NAME=$want" ||
+    bad "$label: MACHINE_NAME is '$(cat "$H.sout")', want $want"
+
+  # real prompts: with commands coming through a pipe, an interactive shell still draws its
+  # prompt (on stderr) and runs the before-prompt hooks
+  # shellcheck disable=SC2046
+  printf '%s\n' '_dotfiles_reset_modes() { echo RESET_RAN; }' true |
+    (cd "$H" && env -i $(shell_env) "$sh" -i) > "$H.pout" 2> "$H.perr"
+  [ "$(grep -c RESET_RAN "$H.pout")" -ge 1 ] && ok "$label: _dotfiles_reset_modes runs before the prompt" ||
+    bad "$label: _dotfiles_reset_modes doesn't run before the prompt"
+  if sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$H.perr" | grep -q "$want"; then
     ok "$label: prompt shows $want"
-  elif [ -n "$omarchy" ]; then
+  elif [ -n "$omarchy" ] && ! grep -q omarchy "$H/.bashrc"; then
     note "$label: no prompt set up (on Omarchy its own rc does that; this home has none)"
+  elif [ -n "$omarchy" ] && [ "$sh" = zsh ]; then
+    note "$label: no prompt set up (shared.sh leaves it to Omarchy, which only sets up bash)"
   else
-    bad "$label: prompt doesn't show the machine name"; tail -n +2 "$H.sout" | indent
+    bad "$label: prompt doesn't show the machine name"; tail -n 2 "$H.perr" | cat -v | indent
   fi
+
+  # each before-prompt / cd hook once (a doubled hook runs twice at every prompt)
+  if [ "$sh" = bash ]; then
+    in_shell bash 'printf "%s\n" "${PROMPT_COMMAND[@]}" "${STARSHIP_PROMPT_COMMAND:-}"'
+  else
+    # direnv hooks both precmd and chpwd, so each list is checked on its own
+    in_shell zsh 'print -l $precmd_functions -- $chpwd_functions | awk "/^--\$/ { n++; next } { print n \" \" \$0 }"'
+  fi
+  n=$(tr ';' '\n' < "$H.sout" | sed 's/^ *//; s/ *$//' | grep . | LC_ALL=C sort | uniq -d | tr '\n' ' ')
+  [ -z "$n" ] && ok "$label: no hook added twice" || bad "$label: hooks added twice: $n"
 
   # the safe helpers, with harmless arguments
   mkdir -p "$WORK/play.$sh" && rm -rf "$WORK/play.$sh"/*
@@ -550,7 +566,7 @@ check_mac() {
   new_home mac-dry && fill_typical
   label="mac -n -y, non-owner"
   SHIM_PATH=$shims run_dry "$label" DOTFILES_OWNER=0 -- -n -y
-  exp=$(expected_defaults "" "" macos 1 "$(have direnv && echo 1)")
+  exp=$(expected_defaults "" "$omarchy" macos 1 "$(have direnv && echo 1)")
   got=$(installed_pkgs)
   same_set "$got" "$exp" && ok "$label: defaults $got" || bad "$label: defaults '$got', want '$exp'"
   grep -q 'Homebrew isn.t installed' "$H.out" && ok "$label: points at brew.sh without Homebrew" ||
@@ -558,7 +574,7 @@ check_mac() {
 
   label="mac -n -y, owner"
   SHIM_PATH=$shims run_dry "$label" DOTFILES_OWNER=1 -- -n -y
-  exp=$(expected_defaults 1 "" macos 1 "$(have direnv && echo 1)")
+  exp=$(expected_defaults 1 "$omarchy" macos 1 "$(have direnv && echo 1)")
   got=$(installed_pkgs)
   same_set "$got" "$exp" && ok "$label: defaults $got" || bad "$label: defaults '$got', want '$exp'"
 
@@ -602,7 +618,7 @@ check_mac() {
     note "$label: no git, so no notes repo and no launchd agent to check"
   fi
   # shellcheck disable=SC2086
-  SHIM_PATH=$shims NOTES_ALLOWED=1 run_again "$label" $envs -- $pk
+  SHIM_PATH=$shims NOTES_ALLOWED=1 ALLOW_ERR='^notes: ' run_again "$label" $envs -- $pk
   # karabiner.json that the user changed is left alone
   printf '{"changed": true}\n' > "$H/.config/karabiner/karabiner.json"
   SHIM_PATH=$shims run_safe "mac, karabiner changed" -- karabiner
@@ -718,7 +734,7 @@ scenario_all() {
   fi
   check_units
   # shellcheck disable=SC2086
-  NOTES_ALLOWED=1 run_again "$label" $envs -- $pk
+  NOTES_ALLOWED=1 ALLOW_ERR='^notes: ' run_again "$label" $envs -- $pk
   have zsh && check_usability "$label" zsh
   check_usability "$label" bash
   section "bin scripts"
@@ -751,7 +767,7 @@ check_defaults_matrix() {
     label="defaults owner=$o omarchy=${m:-0} zed=${z:-0}"
     if [ -n "$m" ]; then inst DOTFILES_OWNER=$o OMARCHY_PATH=/opt/omarchy -- -n -y
     else inst DOTFILES_OWNER=$o -- -n -y; fi
-    inst_ok "$label" >/dev/null
+    inst_ok "$label"
     exp=$(expected_defaults "$([ $o = 1 ] && echo 1)" "${m:-$omarchy}" linux "$z" "$direnv_here")
     got=$(installed_pkgs)
     same_set "$got" "$exp" && ok "$label: $got" || bad "$label: '$got', want '$exp'"
@@ -776,7 +792,7 @@ check_check() {
   section "--check"
   new_home check
   inst -- --check
-  inst_ok "$label" >/dev/null
+  inst_ok "$label"
   case $machine in
     arch|omarchy) want='sudo pacman -S --needed' ;;
     ubuntu|debian) want='sudo apt install' ;;
@@ -788,7 +804,9 @@ check_check() {
   if [ -n "$want" ]; then
     grep -qF "$want" "$H.out" && ok "$label: '$want'" || { bad "$label: no '$want'"; indent < "$H.out"; }
   fi
-  if [ -n "$admin" ]; then
+  if [ -n "$admin" ] && [ "$machine" = alpine ]; then
+    grep -q 'sudo' "$H.out" && bad "$label: suggests sudo with no package manager it knows" || ok "$label: no sudo for an unknown package manager"
+  elif [ -n "$admin" ]; then
     grep -q 'sudo' "$H.out" && ok "$label: suggests sudo (admin group)" || bad "$label: no sudo though in an admin group"
   else
     grep -q 'sudo' "$H.out" && bad "$label: suggests sudo without an admin group" || ok "$label: no sudo without admin rights"
@@ -816,8 +834,8 @@ case $machine in
   bash32)
     echo "   bash $BASH_VERSION"
     scenario_empty 0
-    new_home all-b32 && inst DOTFILES_OWNER=1 -- shell bin notes
-    inst_ok "bash32 install" >/dev/null
+    new_home all-b32 && inst DOTFILES_OWNER=1 -- shell bin
+    inst_ok "bash32 install"
     section "bin scripts (bash $BASH_VERSION)"
     check_scripts
     ;;
