@@ -1,0 +1,9 @@
+# Stands in for the Omarchy machine (run once plain, once with /usr/share/omarchy).
+# Arch, bash, with the tools Omarchy ships; the user is in wheel.
+FROM archlinux:latest
+RUN sed -i 's|^#\?XferCommand = /usr/bin/curl .*|XferCommand = /usr/bin/curl -L --limit-rate 3M -C - -f -o %o %u|' /etc/pacman.conf && \
+    pacman -Sy --noconfirm --needed zsh git starship python fzf zoxide eza bat direnv tmux lsof unzip tree && \
+    pacman -Scc --noconfirm >/dev/null
+RUN useradd -m -u 1000 -G wheel -s /bin/bash u
+USER u
+WORKDIR /home/u

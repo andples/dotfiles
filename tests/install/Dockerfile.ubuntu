@@ -1,0 +1,8 @@
+# Ubuntu LTS: apt, bash, zsh installed but not the login shell; the user is in sudo.
+FROM ubuntu:24.04
+RUN apt-get -o Acquire::http::Dl-Limit=3000 update && \
+    apt-get -o Acquire::http::Dl-Limit=3000 install -y --no-install-recommends git zsh python3 && \
+    rm -rf /var/lib/apt/lists/*
+RUN userdel -r ubuntu 2>/dev/null; useradd -m -u 1000 -G sudo -s /bin/bash u
+USER u
+WORKDIR /home/u

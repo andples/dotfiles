@@ -1,0 +1,7 @@
+# Alpine: busybox sh and coreutils, to catch non-POSIX sh and GNU-only flags in install.sh.
+# bash is only there for the test harness and the bash startup checks.
+FROM alpine:3.22
+RUN apk add --no-cache bash git zsh python3
+RUN adduser -D -u 1000 -s /bin/bash u && addgroup u wheel
+USER u
+WORKDIR /home/u

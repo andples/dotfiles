@@ -1,0 +1,7 @@
+# Fedora: dnf, bash, zsh; the user is in wheel.
+FROM fedora:43
+RUN dnf install -y --setopt=install_weak_deps=False --setopt=throttle=3M git zsh python3 findutils && \
+    dnf clean all
+RUN useradd -m -u 1000 -G wheel -s /bin/bash u
+USER u
+WORKDIR /home/u
