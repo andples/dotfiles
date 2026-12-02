@@ -64,12 +64,13 @@ for m in $machines; do
   [ "$(cat "$out/$m.rc" 2>/dev/null)" = 0 ] || failed="$failed $m"
 done
 
-# shellcheck: report findings against the known list (tests/install/shellcheck-known.txt)
+# Report shellcheck findings, and which aren't in the known list (shellcheck-known.txt)
 echo
 echo "== shellcheck"
 if command -v shellcheck >/dev/null 2>&1; then
   sc() {
-    (cd "$repo" && shellcheck -f gcc install.sh notes/.local/bin/* \
+    # shellcheck disable=SC2046
+    (cd "$repo" && shellcheck -f gcc install.sh notes/.local/bin/* tests/*/*.sh \
       $(grep -lE '^#!.*(ba)?sh' bin/.local/bin/*) 2>/dev/null) |
       sed -E 's/:[0-9]+:[0-9]+:/:/' | LC_ALL=C sort
   }

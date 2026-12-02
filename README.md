@@ -354,6 +354,47 @@ real files, so move them out of the way first. `--no-folding` stops it from repl
 directory like `~/.claude` with a single link. With stow, add the git include yourself:
 `git config --file ~/.config/git/config include.path dotfiles.gitconfig`.
 
+## Tests
+
+`tests/install/run-all.sh` runs `install.sh` and the shell config in Docker, once per kind
+of machine, and exits non-zero if anything fails (about 2 minutes the first time, while it
+builds the images; under a minute after that):
+
+```sh
+tests/install/run-all.sh               # every machine
+tests/install/run-all.sh arch locked   # just these
+VERBOSE=1 tests/install/run-all.sh     # print every check, not just failures
+```
+
+| Machine | Stands in for |
+|---|---|
+| `arch`, `omarchy` | the Omarchy machine (Arch, bash), plain and with `/usr/share/omarchy` |
+| `ubuntu`, `debian`, `fedora` | apt and dnf machines, admin user |
+| `locked` | a machine without admin rights or tools: no sudo group, no git, zsh, python3 |
+| `alpine` | busybox `sh` and tools, to catch non-POSIX shell and GNU-only flags |
+| `bash32` | the bash macOS ships (3.2), for `bin/` and `shared.sh` |
+
+Each one installs into scratch homes (empty, lived-in, an older install with stale links,
+owner and not), never into a real one, and checks that:
+
+- nothing is lost: every file that was there is still there, unchanged, or in
+  `~/.dotfiles-backup/`; the files it adds to (`.bashrc`, git config, Ghostty config) only
+  gain lines; nothing outside a package's paths or outside `HOME` changes; only broken links
+  into the repo are cleaned up
+- a second run and a dry run (`-n`) change nothing
+- every package file is linked to the right repo file, and `-y` picks the right packages
+- `--check` gives the right install command, with sudo only for admins
+- bash and zsh start with nothing on stderr, show the machine name in the prompt, define
+  every helper, and the safe helpers run; startup times are printed
+- every `bin/` script passes a syntax check and runs `--help` (or similar) without crashing
+
+The macOS paths run on Linux with a `uname` that says Darwin and a fake `launchctl` (picked
+packages, the launchd agent, Ghostty, Karabiner). That can't catch BSD-vs-GNU differences
+in the tools themselves: for that, run it on a Mac, or see the macOS job in
+`.github/workflows/test.yml`. `tests/claude-rc/run.sh` tests `claude-rc install` on a systemd
+machine separately. shellcheck findings are listed, and new ones (not in
+`tests/install/shellcheck-known.txt`) are pointed out, but they don't fail the run.
+
 ## License
 
 [MIT](LICENSE)

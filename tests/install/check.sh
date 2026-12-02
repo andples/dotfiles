@@ -216,7 +216,7 @@ new_backups() { # backup folders in $H.after that weren't in $H.before
 }
 
 check_safety() { # check_safety LABEL
-  local label=$1 nb line kind rel orig new n target t pkg lost=0 extra=0
+  local label=$1 nb kind rel orig new n target t pkg lost=0
   nb=$(new_backups)
   # every path that was there: still the same, moved to a new backup folder, a link into
   # the repo (install.sh owns those), or a file install.sh appends to
@@ -382,8 +382,8 @@ in_shell() { # in_shell bash|zsh SCRIPT: interactive shell in $H; stdout to $H.s
 }
 
 startup_ms() { # median-ish: the best of 5 runs, in ms
-  local best= t i
-  for i in 1 2 3 4 5; do
+  local best="" t i
+  for i in 1 2 3 4 5; do : "$i"
     # shellcheck disable=SC2046
     t=$( { TIMEFORMAT=%3R; time (cd "$H" && env -i $(shell_env) "$1" -i -c true >/dev/null 2>&1 </dev/null); } 2>&1 )
     t=$(echo "$t" | awk '{ printf "%d", $1 * 1000 }')
@@ -404,7 +404,7 @@ CONDITIONAL=" ls lsa lt bat ff eff csv nvm "
 NOT_ON_OMARCHY=" .. ... .... g gcm gcam compress decompress "
 
 check_usability() { # check_usability LABEL SHELL (SHELL: bash, or zsh with ~/.zshrc linked)
-  local label="$1 ($2)" sh=$2 names n want got missing= ms
+  local label="$1 ($2)" sh=$2 names n want got missing="" ms
   if ! in_shell "$sh" true; then bad "$label: $sh -i exited non-zero"; indent < "$H.serr"; fi
   if [ -s "$H.serr" ]; then bad "$label: $sh startup printed errors"; indent < "$H.serr"
   else ok "$label: $sh starts with nothing on stderr"; fi
@@ -496,13 +496,13 @@ check_usability() { # check_usability LABEL SHELL (SHELL: bash, or zsh with ~/.z
 # bin/ scripts: syntax, and a harmless run
 
 check_scripts() {
-  local f name interp args out err s bad_n=0
+  local f name interp args s bad_n=0
   for f in "$H"/dotfiles/bin/.local/bin/* "$H"/dotfiles/notes/.local/bin/*; do
     name=${f##*/}
     case $(head -n 1 "$f") in
       *python3*) interp=python3 ;;
       *bash*) interp=bash ;;
-      */sh*) interp=sh ;;
+      */sh*) interp="sh" ;;
       *) bad "$name: unknown interpreter: $(head -n 1 "$f")"; continue ;;
     esac
     if ! have "$interp"; then note "$name: no $interp here, skipped"; continue; fi
@@ -629,7 +629,6 @@ check_mac() {
 # ---------------------------------------------------------------------------------------
 # Scenarios
 
-this_os=linux
 direnv_here=
 have direnv && direnv_here=1
 
@@ -712,13 +711,15 @@ scenario_older() {
 }
 
 scenario_all() {
-  local label="every package, typical HOME, owner=1" pk=$ALL_LINUX envs=DOTFILES_OWNER=1 linked= p
+  local label="every package, typical HOME, owner=1" pk=$ALL_LINUX envs=DOTFILES_OWNER=1 linked="" p
   section "$label"
   new_home all && fill_typical
   if have git; then
     notes_remote "$WORK/notes-remote-l.git"
     envs="$envs NOTES_REPO=$WORK/notes-remote-l.git"
   fi
+  # shellcheck disable=SC2086
+  ALLOW_ERR='^notes: ' run_dry "$label: -n" $envs -- -n $pk
   # shellcheck disable=SC2086
   NOTES_ALLOWED=1 ALLOW_ERR='^notes: ' run_safe "$label" $envs -- $pk
   for p in $pk; do case " $MAC_ONLY " in *" $p "*) ;; *) linked="$linked $p" ;; esac; done
@@ -737,6 +738,11 @@ scenario_all() {
   NOTES_ALLOWED=1 ALLOW_ERR='^notes: ' run_again "$label" $envs -- $pk
   have zsh && check_usability "$label" zsh
   check_usability "$label" bash
+  if have zsh; then
+    # the helpers that depend on a tool: the same ones in both shells
+    [ "$(cat "$H.helpers.bash")" = "$(cat "$H.helpers.zsh")" ] && ok "$label: bash and zsh have the same helpers" ||
+      bad "$label: bash and zsh differ: bash:$(cat "$H.helpers.bash") zsh:$(cat "$H.helpers.zsh")"
+  fi
   section "bin scripts"
   check_scripts
 }
