@@ -1,0 +1,225 @@
+# AeroSpace: keyboard-driven windows and workspaces (https://nikitabobko.github.io/AeroSpace/guide)
+#
+# One monitor, few apps, each app on its own workspace, every window near full screen
+# (accordion). Hold left Option and tap a home-row key to jump to an app; the busiest
+# apps sit under the right hand. Keys are the letters typed on Colemak-DH:
+#
+#        a    r    s     t     g   |   m     n     e     i     o
+#                  spare media         back  term  claude zed   web
+#
+#   opt-m              back to the previous workspace
+#   opt-y              the other screen (spare = the MacBook screen when an external is plugged in)
+#   opt-l / opt-u      previous / next window on this workspace
+#   opt-h              fullscreen          opt-comma   side by side <-> stacked
+#   opt-slash          service mode: then n/e/i/o/t/s sends the window to that workspace,
+#                      k sends it to the other screen, g sends the whole workspace there,
+#                      l/u reorders, -/= resizes, f floats, esc leaves (no Shift anywhere)
+#
+# Option shortcuts that were already taken and are deliberately left alone:
+#   opt-shift-*   nothing uses Shift (Zed has opt-shift-o/u, and it's awkward one-handed)
+#   opt-minus/equal  type en/em dashes (resize lives in service mode instead)
+#   opt-p         Claude Code model picker     opt-`         Ghostty quick terminal
+# Taken over on purpose: opt-o / opt-t (Claude Code fast mode / thinking, unused) and the
+# accent dead keys on e, i, n, u.
+
+config-version = 2
+start-at-login = false
+auto-reload-config = true
+
+# Every window gets the whole screen; others on the same workspace stack behind it.
+# opt-comma splits them side by side instead. No padding (peeking edges): with it, each
+# window in the stack gets a different size, and Ghostty's tabs (each one a window to
+# AeroSpace) resize the terminal every time you switch tab.
+default-root-container-layout = 'accordion'
+default-root-container-orientation = 'auto'
+accordion-padding = 0
+enable-normalization-flatten-containers = true
+enable-normalization-opposite-orientation-for-nested-containers = true
+
+# Cmd-H hides an app, which AeroSpace can't see; bring hidden apps back instead.
+automatically-unhide-macos-hidden-apps = true
+
+# Workspaces only exist while they have windows, except spare: it always exists so the
+# MacBook screen has a reachable workspace (otherwise AeroSpace makes one called "2").
+persistent-workspaces = ['spare']
+
+# Two screens: spare lives on the MacBook's own display, so opt-s goes to the Mac screen and
+# opt-/ s sends a window there. Everything else stays wherever you last put it. With only the
+# MacBook, all workspaces are on it.
+workspace-to-monitor-force-assignment = { spare = 'built-in' }
+
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
+
+gaps.inner.horizontal = 8
+gaps.inner.vertical = 8
+gaps.outer.left = 8
+gaps.outer.bottom = 8
+gaps.outer.top = 8
+gaps.outer.right = 8
+
+[mode.main.binding]
+# Apps. --auto-back-and-forth: pressing the key of the workspace you're on goes back.
+alt-n = 'workspace --auto-back-and-forth term'
+alt-e = 'workspace --auto-back-and-forth claude'
+alt-i = 'workspace --auto-back-and-forth zed'
+alt-o = 'workspace --auto-back-and-forth web'
+alt-t = 'workspace --auto-back-and-forth media'
+alt-s = 'workspace --auto-back-and-forth spare'
+alt-m = 'workspace-back-and-forth'
+alt-y = 'focus-monitor --wrap-around next'          # the other screen
+
+# Windows on this workspace. In accordion, left/right flips through the stack.
+alt-l = 'focus --boundaries-action wrap-around-the-workspace left'
+alt-u = 'focus --boundaries-action wrap-around-the-workspace right'
+alt-h = 'fullscreen'
+alt-comma = 'layout tiles accordion'
+
+alt-slash = 'mode service'
+
+# Rare things (opt-/). Each key does its job and drops back to normal, except - and =,
+# which stay so you can tap them repeatedly. esc, enter or opt-/ leave.
+# Nothing here closes windows, and Backspace isn't bound, so Option-Backspace habits are safe.
+[mode.service.binding]
+esc = ['reload-config', 'mode main']
+# Never stuck in here: opt-/ again leaves, and the usual opt-<workspace> keys still work
+# (and leave). Without these, every opt- key is dead until esc, which feels like a freeze.
+alt-slash = 'mode main'
+alt-n = ['workspace term', 'mode main']
+alt-e = ['workspace claude', 'mode main']
+alt-i = ['workspace zed', 'mode main']
+alt-o = ['workspace web', 'mode main']
+alt-t = ['workspace media', 'mode main']
+alt-s = ['workspace spare', 'mode main']
+alt-m = ['workspace-back-and-forth', 'mode main']
+# Send the focused window to a workspace and follow it: opt-/ then the workspace key.
+n = ['move-node-to-workspace --focus-follows-window term', 'mode main']
+e = ['move-node-to-workspace --focus-follows-window claude', 'mode main']
+i = ['move-node-to-workspace --focus-follows-window zed', 'mode main']
+o = ['move-node-to-workspace --focus-follows-window web', 'mode main']
+t = ['move-node-to-workspace --focus-follows-window media', 'mode main']
+s = ['move-node-to-workspace --focus-follows-window spare', 'mode main']
+l = ['move left', 'mode main']                       # move this window back in the stack
+u = ['move right', 'mode main']                      # ...or forward
+minus = 'resize smart -50'                           # stays in service mode: tap repeatedly
+equal = 'resize smart +50'
+enter = 'mode main'
+r = ['flatten-workspace-tree', 'mode main']          # untangle the layout
+k = ['move-node-to-monitor --focus-follows-window --wrap-around next', 'mode main']  # window to other screen
+g = ['move-workspace-to-monitor --wrap-around next', 'mode main']  # whole workspace to other screen
+f = ['layout floating tiling', 'mode main']          # float / unfloat this window
+
+# Where windows go when they open. The first matching rule wins.
+# Find an app's id with `aerospace list-apps`.
+[[on-window-detected]]
+if.app-id = 'com.mitchellh.ghostty'
+# 'layout tiling' is Ghostty's documented fix for its native tabs showing up as windows
+run = ['layout tiling', 'move-node-to-workspace term']
+
+[[on-window-detected]]
+if.app-id = 'dev.zed.Zed'
+run = 'move-node-to-workspace zed'
+
+[[on-window-detected]]
+if.app-id = 'app.zen-browser.zen'
+run = 'move-node-to-workspace web'
+
+[[on-window-detected]]
+if.app-id = 'company.thebrowser.Browser'
+run = 'move-node-to-workspace web'
+
+[[on-window-detected]]
+if.app-id = 'com.anthropic.claudefordesktop'
+run = 'move-node-to-workspace claude'
+
+[[on-window-detected]]
+if.app-id = 'com.hnc.Discord'
+run = 'move-node-to-workspace media'
+
+[[on-window-detected]]
+if.app-id = 'com.spotify.client'
+run = 'move-node-to-workspace media'
+
+# Self-built menu bar apps: popups with dimmed backdrops (Peek, utheme), a borderless
+# near-full-screen viewer (uview), a switcher panel and settings windows (Leap, upomo).
+# Tiling any of them breaks them, so they float. Matched by name to keep ids out of the repo.
+[[on-window-detected]]
+if.app-name-regex-substring = '^(Peek|Leap|utheme|uview|upomo)$'
+run = 'layout floating'
+
+# Launchers, overlays, settings and small utility windows.
+[[on-window-detected]]
+if.app-id = 'com.ospfranco.sol'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'pl.maketheweb.cleanshotx'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.bitwarden.desktop'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'org.pqrs.Karabiner-Elements.Settings'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'org.pqrs.Karabiner-EventViewer'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.logi.ghub'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.systempreferences'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.finder'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.apple.calculator'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.app-id = 'com.valvesoftware.steam'
+run = 'layout floating'
+
+[[on-window-detected]]
+if.window-title-regex-substring = 'Picture.in.Picture'
+run = 'layout floating'
+
+# Bindings name keys by QWERTY position. macOS here types Colemak-DH ANSI, so each letter
+# is pointed at the key that types it (read from the installed .keylayout), so alt-n means
+# the key that types "n". AeroSpace has no Colemak-DH preset, and every letter must be
+# listed or the unlisted ones keep their QWERTY spot and collide.
+[key-mapping.key-notation-to-key-code]
+q = 'q'
+w = 'w'
+f = 'e'
+p = 'r'
+b = 't'
+j = 'y'
+l = 'u'
+u = 'i'
+y = 'o'
+semicolon = 'p'
+a = 'a'
+r = 's'
+s = 'd'
+t = 'f'
+g = 'g'
+m = 'h'
+n = 'j'
+e = 'k'
+i = 'l'
+o = 'semicolon'
+x = 'z'
+c = 'x'
+d = 'c'
+v = 'v'
+z = 'b'
+k = 'n'
+h = 'm'
