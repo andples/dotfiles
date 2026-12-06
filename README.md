@@ -354,6 +354,13 @@ real files, so move them out of the way first. `--no-folding` stops it from repl
 directory like `~/.claude` with a single link. With stow, add the git include yourself:
 `git config --file ~/.config/git/config include.path dotfiles.gitconfig`.
 
+## Tests
+
+`tests/install/run-all.sh` runs `install.sh` and the shell config in Docker on Arch (plain
+and Omarchy), Ubuntu, Debian, Fedora, Alpine, a no-admin machine and bash 3.2, and checks
+nothing in `HOME` is lost, re-runs change nothing, and both shells start cleanly. See the
+script's header for options. CI also runs it, plus a smoke test on a real Mac.
+
 ## License
 
 [MIT](LICENSE)

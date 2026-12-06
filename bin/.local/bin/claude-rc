@@ -46,7 +46,7 @@ t() { tmux $CLAUDE_RC_TMUX "$@"; }
 die() { echo "claude-rc: $*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
-have tmux || die "tmux isn't installed"
+case ${1:-} in -h|--help|help) ;; *) have tmux || die "tmux isn't installed" ;; esac
 
 valid_name() { case $1 in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; }
 uuid_re='[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'

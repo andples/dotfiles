@@ -1,0 +1,59 @@
+name: test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    # install.sh and the shell config on every test machine (tests/install/run-all.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y shellcheck >/dev/null
+      - run: tests/install/run-all.sh
+
+  macos:
+    # The real macOS paths, which the Linux run can only fake: install into a scratch HOME,
+    # run it again, start zsh, and check the bin/ scripts with macOS's bash 3.2.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: install into a scratch HOME
+        run: |
+          set -eu
+          h=$RUNNER_TEMP/home
+          mkdir -p "$h"
+          cp -R "$GITHUB_WORKSPACE" "$h/dotfiles"
+          p=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+          inst() { env -i HOME="$h" PATH="$p" DOTFILES_OWNER=0 "$h/dotfiles/install.sh" "$@"; }
+          state() { find "$h" -path "$h/dotfiles" -prune -o -print | sort; }
+          printf '# mine\n' > "$h/.zshrc"
+          state > before
+          inst -n -y > out 2> err; cat out; test ! -s err
+          state > after; diff before after              # the dry run changed nothing
+          inst -y > out 2> err; cat out; test ! -s err
+          test "$(readlink "$h/.zshrc")" = "$h/dotfiles/zsh/.zshrc"
+          grep -q '# mine' "$h"/.dotfiles-backup/*/.zshrc # the old one was kept
+          test ! -e "$h/.bashrc"                          # left alone on macOS
+          state > first
+          inst -y > /dev/null 2> err; test ! -s err
+          state > second; diff first second             # a second run changed nothing
+          env -i HOME="$h" PATH="$p" TERM=xterm-256color zsh -i -c true 2> zerr || true
+          cat zerr; test ! -s zerr
+          env -i HOME="$h" PATH="$p" TERM=xterm-256color zsh -i -c 'echo $MACHINE_NAME' | grep -qx mac
+      - name: bin scripts with bash 3.2
+        run: |
+          set -eu
+          /bin/bash --version | head -n 1
+          for f in bin/.local/bin/* notes/.local/bin/*; do
+            case $(head -n 1 "$f") in
+              *bash*) /bin/bash -n "$f" ;;
+              */sh*) /bin/sh -n "$f" ;;
+            esac
+          done
+          /bin/bash bin/.local/bin/claude-rc --help >/dev/null
+          /bin/bash bin/.local/bin/send --help >/dev/null
+          /bin/sh bin/.local/bin/fixmenubar --help >/dev/null

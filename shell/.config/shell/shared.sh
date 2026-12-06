@@ -68,7 +68,8 @@ fi
 if [ -z "$OMARCHY_PATH" ]; then
   # mise: user-level tool installs (no admin needed), see install.sh
   have mise && eval "$(mise activate $_sh)"
-  have zoxide && eval "$(zoxide init $_sh)" && eval "$(zoxide init $_sh --cmd cd)"
+  # the second init only adds the cd command: its hook would run `zoxide add` twice a prompt
+  have zoxide && eval "$(zoxide init $_sh)" && eval "$(zoxide init $_sh --cmd cd --hook none)"
   # fzf: Ctrl-R history, Ctrl-T insert file path, Alt-C cd into dir (needs fzf >= 0.48)
   have fzf && fzf --$_sh >/dev/null 2>&1 && eval "$(fzf --$_sh)"
   if have starship; then

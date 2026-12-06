@@ -28,7 +28,7 @@ PREDICATE="process == \"WindowServer\" AND (eventMessage CONTAINS \"$MATCH\" OR
   (eventMessage CONTAINS \"Display:Config\" AND
    (eventMessage ENDSWITH \" added\" OR eventMessage ENDSWITH \" removed\")))"
 
-[ "$(uname)" = Darwin ] || { echo "fixmenubar: macOS only" >&2; exit 1; }
+case ${1:-} in -h|--help|help) ;; *) [ "$(uname)" = Darwin ] || { echo "fixmenubar: macOS only" >&2; exit 1; } ;; esac
 
 note() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG"; }
 agent_pid() { pgrep -x MenuBarAgent | head -n 1; }

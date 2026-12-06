@@ -1,0 +1,5 @@
+# bash 3.2, the version macOS ships, for the bin/ scripts and shared.sh (busybox tools).
+FROM bash:3.2
+RUN adduser -D -u 1000 -s /usr/local/bin/bash u
+USER u
+WORKDIR /home/u

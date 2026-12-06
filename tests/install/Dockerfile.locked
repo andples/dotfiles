@@ -1,0 +1,6 @@
+# Stands in for the uni machine: no admin rights (not in sudo/wheel/admin) and almost no
+# tools: no git, zsh, python3 or starship. Debian slim's sh is dash and its awk is mawk.
+FROM debian:stable-slim
+RUN useradd -m -u 1000 -s /bin/bash u
+USER u
+WORKDIR /home/u

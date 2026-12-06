@@ -1,0 +1,8 @@
+# Debian stable: apt, plain bash, no zsh; the user is in sudo.
+FROM debian:stable-slim
+RUN apt-get -o Acquire::http::Dl-Limit=3000 update && \
+    apt-get -o Acquire::http::Dl-Limit=3000 install -y --no-install-recommends git python3 && \
+    rm -rf /var/lib/apt/lists/*
+RUN useradd -m -u 1000 -G sudo -s /bin/bash u
+USER u
+WORKDIR /home/u
