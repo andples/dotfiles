@@ -369,7 +369,8 @@ setup_ghostty() {
   echo "  including dotfiles.conf from ~/.config/ghostty/config"
   [ -n "$DRY" ] && return 0
   tmp="$cfg.dotfiles.$$"
-  { echo 'config-file = dotfiles.conf'; [ -f "$cfg" ] && cat "$cfg"; } > "$tmp" && mv "$tmp" "$cfg"
+  mkdir -p "$(dirname "$cfg")"
+  { echo 'config-file = dotfiles.conf'; if [ -f "$cfg" ]; then cat "$cfg"; fi; } > "$tmp" && mv "$tmp" "$cfg"
 }
 
 # Karabiner-Elements rewrites karabiner.json when you change anything in its window and
