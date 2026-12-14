@@ -44,6 +44,7 @@ jobs:
           env -i HOME="$h" PATH="$p" TERM=xterm-256color zsh -i -c true 2> zerr || true
           cat zerr; test ! -s zerr
           env -i HOME="$h" PATH="$p" TERM=xterm-256color zsh -i -c 'echo $MACHINE_NAME' | grep -qx mac
+          ssh -F "$h/.ssh/config" -G x.invalid | grep -qx 'serveraliveinterval 15'  # Apple's ssh reads the block
       - name: bin scripts with bash 3.2
         run: |
           set -eu

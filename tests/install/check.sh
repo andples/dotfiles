@@ -808,6 +808,15 @@ check_tmux_ssh() {
       [ $s = 0 ] && [ -z "$out" ] && ok "$label: tmux $(tmux -V | cut -d' ' -f2) loads the config cleanly" ||
         { bad "$label: tmux config errors ($(tmux -V))"; echo "$out" | indent; }
       [ "$mouse" = on ] && ok "$label: dotfiles.conf applied" || bad "$label: dotfiles.conf not applied (mouse=$mouse)"
+      # and tmux finds it by itself when it starts (no -f): old tmux only reads ~/.tmux.conf
+      (cd "$H" && env -i HOME="$H" PATH="$BASE_PATH" TERM=xterm TMUX_TMPDIR="$WORK/tmux" \
+        tmux -L "$sock" new -d 'sleep 60' 2>/dev/null)
+      mouse=$(env -i TMUX_TMPDIR="$WORK/tmux" PATH="$BASE_PATH" tmux -L "$sock" show -gv mouse 2>/dev/null)
+      env -i TMUX_TMPDIR="$WORK/tmux" PATH="$BASE_PATH" tmux -L "$sock" kill-server 2>/dev/null
+      if [ "$mouse" = on ]; then ok "$label: tmux loads it at startup"
+      elif [ "$cfg" = "$H/.config/tmux/tmux.conf" ] && tmux -V | awk '{ split($2, v, "."); exit !(v[1] + 0 < 3 || (v[1] == 3 && v[2] + 0 < 1)) }'; then
+        note "$label: $(tmux -V) only reads ~/.tmux.conf, not this home's ~/.config/tmux/tmux.conf (nor the user's own settings in it)"
+      else bad "$label: tmux doesn't load it at startup"; fi
     fi ;;
   esac
   case " $(installed_pkgs) " in *" ssh "*)
@@ -843,6 +852,35 @@ check_units() {
       ok "systemd-analyze verify passes"
     else note "systemd-analyze verify (no user manager in the container):"; indent < "$H.sa" | head -n 5; fi
   fi
+}
+
+# An existing dotfiles block in ~/.ssh/config: an outdated one is replaced (with a backup),
+# one that has lost a marker line is left exactly as it is
+scenario_ssh_block() {
+  local label b='# >>> dotfiles (ssh/ssh.conf): defaults for every host, keep this last' e='# <<< dotfiles'
+  have ssh || return 0
+  section "ssh block in ~/.ssh/config"
+  new_home ssh-old && mkdir -m 700 "$H/.ssh"
+  printf 'Host box\n  ServerAliveInterval 60\n\n%s\nMatch all\n  ServerAliveInterval 99\n%s\n\nHost later\n  User someone\n' "$b" "$e" > "$H/.ssh/config"
+  chmod 600 "$H/.ssh/config"
+  label="outdated ssh block"
+  run_safe "$label" -- ssh
+  grep -q 'ServerAliveInterval 99' "$H"/.dotfiles-backup/*/.ssh/config 2>/dev/null && ok "$label: backed up" || bad "$label: no backup"
+  [ "$(grep -c '^# >>> dotfiles' "$H/.ssh/config")" = 1 ] && ! grep -q 'ServerAliveInterval 99' "$H/.ssh/config" &&
+    grep -q '^Host later$' "$H/.ssh/config" && grep -q '^  User someone$' "$H/.ssh/config" &&
+    ok "$label: replaced, the user's Host after it kept" || { bad "$label: not replaced cleanly"; indent < "$H/.ssh/config"; }
+  [ "$(ssh -F "$H/.ssh/config" -G x.invalid 2>/dev/null </dev/null | awk '$1 == "serveraliveinterval" { print $2 }')" = 15 ] &&
+    ok "$label: new value in effect" || bad "$label: new value not in effect"
+  run_again "$label" -- ssh
+
+  new_home ssh-broken && mkdir -m 700 "$H/.ssh"
+  printf '%s\nMatch all\n  ServerAliveInterval 99\n\nHost later\n  User someone\n' "$b" > "$H/.ssh/config"
+  chmod 600 "$H/.ssh/config"
+  cp -p "$H/.ssh/config" "$WORK/ssh-broken.orig"
+  label="ssh block missing its end marker"
+  run_safe "$label" -- ssh
+  cmp -s "$H/.ssh/config" "$WORK/ssh-broken.orig" && grep -q 'left ~/.ssh/config alone' "$H.out" &&
+    ok "$label: left exactly as it was" || { bad "$label: changed"; indent < "$H/.ssh/config"; }
 }
 
 check_defaults_matrix() {
@@ -933,6 +971,7 @@ case $machine in
     scenario_typical
     scenario_older
     scenario_all
+    scenario_ssh_block
     check_defaults_matrix
     check_check
     check_mac
