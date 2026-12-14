@@ -37,7 +37,7 @@ id -nG | tr ' ' '\n' | grep -qxE 'wheel|sudo|admin' && admin=1
 # ---------------------------------------------------------------------------------------
 # What install.sh is expected to do, worked out independently of it
 
-ALL_LINUX="shell bin git starship agents zsh nvim readline zed direnv ghostty karabiner aerospace claude-rc notes peek"
+ALL_LINUX="shell bin git starship agents zsh nvim readline zed direnv tmux ssh ghostty karabiner aerospace claude-rc notes peek"
 MAC_ONLY="ghostty karabiner aerospace peek"
 # what -y installs (the spec in the handoff): OWNER OMARCHY OS ZEDDIR DIRENV (1 or empty)
 expected_defaults() {
@@ -47,6 +47,8 @@ expected_defaults() {
   [ -z "$2" ] && d="$d nvim readline"
   [ -n "$4" ] && d="$d zed"
   [ -n "$5" ] && d="$d direnv"
+  have tmux && [ -z "$2" ] && d="$d tmux"
+  have ssh && d="$d ssh"
   echo "$d"
 }
 
@@ -54,6 +56,7 @@ expected_defaults() {
 linked_files() { # PKG OS H
   local pkg=$1 os=$2 h=$3 rel
   [ -d "$SRC/$pkg" ] || return 0
+  [ "$pkg" = ssh ] && return 0   # written into ~/.ssh/config, not linked
   (cd "$SRC/$pkg" && find . -mindepth 1 \( -type f -o -type l \) | sed 's#^\./##' | LC_ALL=C sort) |
   while IFS= read -r rel; do
     case "$pkg/$rel" in zed/.config/*) ;; zed/*) continue ;; esac
@@ -70,14 +73,15 @@ linked_files() { # PKG OS H
 # Every folder any package could create, and the files install.sh writes rather than links
 allowed_paths() {
   local pkg rel
-  for pkg in shell bin git starship agents zsh nvim readline zed direnv ghostty karabiner aerospace notes; do
+  for pkg in shell bin git starship agents zsh nvim readline zed direnv tmux ghostty karabiner aerospace notes; do
     (cd "$SRC/$pkg" && find . -mindepth 1 | sed 's#^\./##')
   done | while IFS= read -r rel; do
     echo "$rel"
     while case $rel in */*) true ;; *) false ;; esac; do rel=${rel%/*}; echo "$rel"; done
   done
   printf '%s\n' .bashrc .config/git/config .config/zed/settings.json .config/ghostty/config \
-    .config/karabiner/karabiner.json Library Library/LaunchAgents \
+    .config/karabiner/karabiner.json Library Library/LaunchAgents .tmux.conf .config/tmux/tmux.conf \
+    .ssh .ssh/config \
     Library/LaunchAgents/dotfiles.notes-sync.plist
 }
 allowed_paths | LC_ALL=C sort -u > "$WORK/allowed"
@@ -138,7 +142,8 @@ EOF
   printf '{}\n' > "$H/.claude/settings.json"
   printf 'odd\n' > "$H/.config/weird & name/it's [1] \$x.conf"
   printf 'cv\n' > "$H/My Documents/résumé (final) [v2].txt"
-  printf 'Host box\n' > "$H/.ssh/config"
+  printf 'Host box\n  ServerAliveInterval 60\n' > "$H/.ssh/config" && chmod 600 "$H/.ssh/config"
+  mkdir -p "$H/.config/tmux" && printf 'set -g status-position top\n' > "$H/.config/tmux/tmux.conf"
   if [ -n "$omarchy" ]; then
     # Omarchy's ~/.bashrc loads its own rc, which sets up the prompt
     mkdir -p "$H/.local/share/omarchy/default/bash"
@@ -170,6 +175,7 @@ EOF
   ln -s "$r-old/x" "$H/.config/oldpkg/lookalike"                             # not ours either
   ln -s "$r/old/.oldrc" "$H/.oldrc"                                          # outside the scan
   printf 'mine\n' > "$H/.config/oldpkg/real.conf"
+  ln -s .config/tmux/tmux.conf "$H/.tmux.conf"   # the old name, for old tmux, linked to the new one
   printf 'mine\n' > "$H/.config/oldpkg/my dir/a 'b' & c.txt"
 }
 
@@ -200,7 +206,7 @@ inst_ok() { # the run exited 0 with nothing on stderr (ALLOW_ERR: a grep -E of l
 
 # The packages install.sh worked on, from its output: header lines that are a package name
 installed_pkgs() {
-  grep -xE 'shell|bin|git|starship|agents|zsh|nvim|readline|zed|direnv|ghostty|karabiner|aerospace|claude-rc|notes|peek' \
+  grep -xE 'shell|bin|git|starship|agents|zsh|nvim|readline|zed|direnv|tmux|ssh|ghostty|karabiner|aerospace|claude-rc|notes|peek' \
     "$H.out" | tr '\n' ' ' | sed 's/ $//'
 }
 same_set() { [ "$(printf '%s\n' $1 | LC_ALL=C sort | tr '\n' ' ')" = "$(printf '%s\n' $2 | LC_ALL=C sort | tr '\n' ' ')" ]; }
@@ -232,7 +238,8 @@ check_safety() { # check_safety LABEL
       for (i = 1; i <= n; i++) if (a[".dotfiles-backup/" B[i] "/" $1] == k) found = 1
       if (found) next
       if ($2 == "d" && substr(a[$1], 1, 1) == "d") next
-      if (($1 == ".bashrc" || $1 == ".config/git/config" || $1 == ".config/ghostty/config") && $1 in a) {
+      if (($1 == ".bashrc" || $1 == ".config/git/config" || $1 == ".config/ghostty/config" || $1 == ".ssh/config" ||
+           $1 == ".tmux.conf" || $1 == ".config/tmux/tmux.conf") && $1 in a) {
         print "EDITED\t" $1; next
       }
       print "LOST\t" $1
@@ -242,7 +249,8 @@ check_safety() { # check_safety LABEL
       EDITED)
         orig=$H.pre/$rel new=$H/$rel
         n=$(wc -c < "$orig" | tr -d ' ')
-        if [ "$rel" = .config/ghostty/config ]; then
+        # these get a line at the top; the others at the end
+        if [ "$rel" = .config/ghostty/config ] || [ "$rel" = .tmux.conf ] || [ "$rel" = .config/tmux/tmux.conf ]; then
           tail -c "$n" "$new" | cmp -s - "$orig" || { bad "$label: ~/$rel changed, not only added to"; lost=1; }
         else
           head -c "$n" "$new" | cmp -s - "$orig" || { bad "$label: ~/$rel changed, not only added to"; lost=1; }
@@ -337,6 +345,7 @@ check_links() { # check_links LABEL OS PKG...
       peek) continue ;;
     esac
     while IFS= read -r rel; do
+      [ -n "$rel" ] || continue
       dest=$H/$rel want=$H/dotfiles/$pkg/$rel
       if [ ! -L "$dest" ] || [ "$(readlink "$dest")" != "$want" ]; then
         bad "$label: ~/$rel should link to $pkg/$rel"; bad_n=1
@@ -404,7 +413,7 @@ CONDITIONAL=" ls lsa lt bat ff eff csv nvm "
 NOT_ON_OMARCHY=" .. ... .... g gcm gcam compress decompress "
 
 check_usability() { # check_usability LABEL SHELL (SHELL: bash, or zsh with ~/.zshrc linked)
-  local label="$1 ($2)" sh=$2 names n want got missing="" ms
+  local label="$1 ($2)" sh=$2 names n want got missing="" ms out
   if ! in_shell "$sh" true; then bad "$label: $sh -i exited non-zero"; indent < "$H.serr"; fi
   if [ -s "$H.serr" ]; then bad "$label: $sh startup printed errors"; indent < "$H.serr"
   else ok "$label: $sh starts with nothing on stderr"; fi
@@ -487,6 +496,19 @@ check_usability() { # check_usability LABEL SHELL (SHELL: bash, or zsh with ~/.z
   done
   [ -z "$missing" ] && ok "$label: helpers run" || bad "$label: helper runs failed:$missing"
   if [ -s "$H.serr" ]; then bad "$label: running helpers printed errors"; indent < "$H.serr"; fi
+
+  # pb over SSH: OSC 52 to the terminal (needs a terminal: util-linux script makes one)
+  if script -qec true /dev/null >/dev/null 2>&1; then
+    # shellcheck disable=SC2046
+    # a clipboard tool on the remote machine must not win: it would copy to the wrong computer
+    mkdir -p "$WORK/fakeclip" && printf '#!/bin/sh\necho XCLIP_USED\n' > "$WORK/fakeclip/xclip" && chmod +x "$WORK/fakeclip/xclip"
+    out=$(cd "$H" && script -qec "env -i $(shell_env) PATH=$WORK/fakeclip:$BASE_PATH SSH_TTY=/dev/pts/9 $sh -c '. ~/.config/shell/shared.sh; printf hi | pb'" /dev/null 2>&1 < /dev/null)
+    case $out in
+      *XCLIP_USED*) bad "$label: pb over SSH used the remote machine's clipboard tool" ;;
+      *']52;c;aGk='*) ok "$label: pb over SSH copies with OSC 52" ;;
+      *) bad "$label: pb over SSH sent no OSC 52"; echo "$out" | cat -v | indent ;;
+    esac
+  fi
 
   ms=$(startup_ms "$sh")
   echo "  time: $machine $label startup ${ms} ms"
@@ -621,6 +643,14 @@ check_mac() {
   fi
   # shellcheck disable=SC2086
   SHIM_PATH=$shims NOTES_ALLOWED=1 ALLOW_ERR='^notes: ' run_again "$label" $envs -- $pk
+  # Ghostty with no config of its own yet: one is made with the include
+  local hh=$H
+  new_home mac-ghostty
+  SHIM_PATH=$shims run_safe "mac, ghostty without a config" -- ghostty
+  [ "$(cat "$H/.config/ghostty/config" 2>/dev/null)" = 'config-file = dotfiles.conf' ] &&
+    ok "mac: ghostty config made with the include" || bad "mac: no ghostty config made"
+  SHIM_PATH=$shims run_again "mac, ghostty without a config" -- ghostty
+  H=$hh
   # karabiner.json that the user changed is left alone
   printf '{"changed": true}\n' > "$H/.config/karabiner/karabiner.json"
   SHIM_PATH=$shims run_safe "mac, karabiner changed" -- karabiner
@@ -648,6 +678,7 @@ scenario_empty() { # OWNER (0/1)
   check_links "$label" linux $exp
   check_git_include "$label"
   check_bashrc_line "$label" linux
+  check_tmux_ssh "$label"
   [ ! -d "$H/.dotfiles-backup" ] && ok "$label: no backup folder" || bad "$label: made a backup folder in an empty home"
   # shellcheck disable=SC2086
   run_again "$label" DOTFILES_OWNER=$o -- $args
@@ -666,6 +697,7 @@ scenario_typical() {
   check_links "$label" linux $exp
   check_git_include "$label"
   check_bashrc_line "$label" linux
+  check_tmux_ssh "$label"
   grep -q 'email = someone@example.com' "$H/.config/git/config" && ok "$label: git identity kept" || bad "$label: git identity lost"
   if have python3; then
     python3 - "$H/.config/zed/settings.json" "$SRC"/zed/*.json <<'PY' && ok "$label: zed settings merged, own keys kept" || bad "$label: zed settings merge wrong"
@@ -705,6 +737,10 @@ scenario_older() {
     [ ! -L "$H/.local/bin/oldtool" ] && ok "$label: stale links into the repo removed" || bad "$label: stale links left"
   [ -L "$H/.config/oldpkg/elsewhere" ] && [ -L "$H/.config/oldpkg/lookalike" ] && [ -f "$H/.config/oldpkg/real.conf" ] &&
     [ -L "$H/.oldrc" ] && ok "$label: other links and files next to them kept" || bad "$label: removed something that wasn't a stale repo link"
+  check_tmux_ssh "$label"
+  if case " $(installed_pkgs) " in *" tmux "*) true ;; *) false ;; esac; then
+    [ -L "$H/.tmux.conf" ] && ok "$label: a linked ~/.tmux.conf stays a link" || bad "$label: ~/.tmux.conf link replaced by a file"
+  fi
   if have python3; then
     grep -q '"my_own_key": 1' "$H/.config/zed/settings.json" && ok "$label: zed settings restored from the old backup" ||
       bad "$label: zed settings not restored from the old backup"
@@ -736,6 +772,7 @@ scenario_all() {
       bad "$label: notes timer message missing"
   fi
   check_units
+  check_tmux_ssh "$label"
   # shellcheck disable=SC2086
   NOTES_ALLOWED=1 ALLOW_ERR='^notes: ' run_again "$label" $envs -- $pk
   have zsh && check_usability "$label" zsh
@@ -747,6 +784,48 @@ scenario_all() {
   fi
   section "bin scripts"
   check_scripts
+}
+
+# tmux: the user's config loads dotfiles.conf first, and it all loads without errors.
+# ssh: the block is in ~/.ssh/config once, applies to any host, and the user's own Host wins.
+check_tmux_ssh() {
+  local label=$1 cfg out s mouse v sock=t$$ first
+  first="if-shell 'test -f ~/.config/tmux/dotfiles.conf' 'source-file ~/.config/tmux/dotfiles.conf'"
+  case " $(installed_pkgs) " in *" tmux "*)
+    cfg=$H/.tmux.conf
+    [ -e "$cfg" ] || cfg=$H/.config/tmux/tmux.conf
+    [ "$(head -n 1 "$cfg")" = "$first" ] && [ "$(grep -c 'tmux/dotfiles.conf' "$cfg")" = 1 ] &&
+      ok "$label: ~/${cfg#"$H"/} loads dotfiles.conf first, once" || bad "$label: ~/${cfg#"$H"/} doesn't load dotfiles.conf once at the top"
+    if have tmux; then
+      # a private server and socket folder: never the default tmux server
+      mkdir -p "$WORK/tmux"
+      (cd "$H" && env -i HOME="$H" PATH="$BASE_PATH" TERM=xterm TMUX_TMPDIR="$WORK/tmux" \
+        tmux -L "$sock" -f /dev/null new -d 'sleep 60')
+      out=$(cd "$H" && env -i HOME="$H" PATH="$BASE_PATH" TERM=xterm TMUX_TMPDIR="$WORK/tmux" tmux -L "$sock" source-file "$cfg" 2>&1)
+      s=$?
+      mouse=$(env -i TMUX_TMPDIR="$WORK/tmux" PATH="$BASE_PATH" tmux -L "$sock" show -gv mouse 2>/dev/null)
+      env -i TMUX_TMPDIR="$WORK/tmux" PATH="$BASE_PATH" tmux -L "$sock" kill-server 2>/dev/null
+      [ $s = 0 ] && [ -z "$out" ] && ok "$label: tmux $(tmux -V | cut -d' ' -f2) loads the config cleanly" ||
+        { bad "$label: tmux config errors ($(tmux -V))"; echo "$out" | indent; }
+      [ "$mouse" = on ] && ok "$label: dotfiles.conf applied" || bad "$label: dotfiles.conf not applied (mouse=$mouse)"
+    fi ;;
+  esac
+  case " $(installed_pkgs) " in *" ssh "*)
+    cfg=$H/.ssh/config
+    [ "$(grep -c '^# >>> dotfiles (ssh/ssh.conf)' "$cfg")" = 1 ] && [ "$(tail -n 1 "$cfg")" = '# <<< dotfiles' ] &&
+      ok "$label: ssh block at the end of ~/.ssh/config, once" || bad "$label: ssh block missing, repeated or not last"
+    case $(ls -l "$cfg") in -rw-------*|-rw-r--r--*) ok "$label: ~/.ssh/config permissions fine for ssh" ;;
+      *) bad "$label: ~/.ssh/config is $(ls -l "$cfg" | cut -c1-10)" ;; esac
+    if have ssh; then
+      v=$(ssh -F "$cfg" -G anyhost.invalid 2>"$H.sserr" </dev/null | awk '$1 == "serveraliveinterval" { print $2 }')
+      [ "$v" = 15 ] && ! grep -qi 'bad\|error' "$H.sserr" && ok "$label: ssh uses the keepalive for any host" ||
+        { bad "$label: ssh keepalive not in effect ($v)"; indent < "$H.sserr"; }
+      if grep -q '^Host box' "$cfg"; then
+        v=$(ssh -F "$cfg" -G box 2>/dev/null </dev/null | awk '$1 == "serveraliveinterval" { print $2 }')
+        [ "$v" = 60 ] && ok "$label: the user's own Host setting still wins" || bad "$label: dotfiles overrode the user's Host setting ($v)"
+      fi
+    fi ;;
+  esac
 }
 
 # systemd units: the right files linked, sane contents; started only on a real machine
@@ -807,6 +886,7 @@ check_check() {
     fedora) want='sudo dnf install' ;;
     alpine) want='unknown package manager' ;;
     locked) want="no admin rights here, so apt isn't an option" ;;
+    rocky8) want="no admin rights here, so dnf isn't an option" ;;
     *) want= ;;
   esac
   if [ -n "$want" ]; then
