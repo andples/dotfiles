@@ -254,13 +254,22 @@ uve() {
 }
 
 # copy stdin to the clipboard: echo hi | pb
+# Over SSH it goes to the clipboard of the computer you're typing on, through the terminal
+# (OSC 52: Ghostty, and tmux with dotfiles.conf, pass it on), not to the remote machine's.
 pb() {
-  if have pbcopy; then pbcopy
+  if [ -n "$SSH_TTY" ]; then _pb_osc52 || { echo "pb: no terminal to copy to" >&2; return 1; }
+  elif have pbcopy; then pbcopy
   elif [ -n "$WAYLAND_DISPLAY" ] && have wl-copy; then wl-copy
   elif have xclip; then xclip -selection clipboard
   elif have xsel; then xsel --clipboard --input
-  else echo "pb: no clipboard tool found (install wl-clipboard or xclip)" >&2; return 1
+  elif ! _pb_osc52; then echo "pb: no clipboard tool found (install wl-clipboard or xclip)" >&2; return 1
   fi
+}
+_pb_osc52() {
+  local data
+  have base64 || return 1
+  data=$(base64 | tr -d '\n')
+  { printf '\033]52;c;%s\a' "$data" > /dev/tty; } 2>/dev/null
 }
 
 mkcd() { mkdir -p -- "$1" && builtin cd -- "$1"; }

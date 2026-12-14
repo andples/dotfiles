@@ -373,6 +373,52 @@ setup_ghostty() {
   { echo 'config-file = dotfiles.conf'; if [ -f "$cfg" ]; then cat "$cfg"; fi; } > "$tmp" && mv "$tmp" "$cfg"
 }
 
+# tmux loads the shared settings from the top of the machine's own config, so that file (on
+# Omarchy, Omarchy's) stays the user's and anything set in it wins. ~/.tmux.conf is the one
+# every tmux version reads; ~/.config/tmux/tmux.conf only tmux 3.1 and later.
+setup_tmux() {
+  cfg="$HOME/.tmux.conf"
+  [ ! -f "$cfg" ] && [ -f "$HOME/.config/tmux/tmux.conf" ] && cfg="$HOME/.config/tmux/tmux.conf"
+  grep -qs 'tmux/dotfiles.conf' "$cfg" && return 0
+  echo "  loading dotfiles.conf from ~/${cfg#"$HOME"/}"
+  [ -n "$DRY" ] && return 0
+  tmp="$cfg.dotfiles.$$"
+  # written in place (not moved over it), so a linked config stays a link
+  { echo "if-shell 'test -f ~/.config/tmux/dotfiles.conf' 'source-file ~/.config/tmux/dotfiles.conf'"
+    if [ -f "$cfg" ]; then cat "$cfg"; fi; } > "$tmp" && cat "$tmp" > "$cfg" && rm -f "$tmp"
+}
+
+# ssh: the settings in ssh/ssh.conf go in a marked block at the end of the machine's own
+# ~/.ssh/config (ssh keeps the first value it finds, so every Host block above still wins;
+# `Match all` makes them apply to every host). Not linked: ssh refuses a config file anyone
+# else can write, and a clone made with umask 002 is group-writable.
+SSH_BEGIN='# >>> dotfiles (ssh/ssh.conf): defaults for every host, keep this last'
+SSH_END='# <<< dotfiles'
+setup_ssh() {
+  cfg="$HOME/.ssh/config"
+  snippet="$DOTFILES/ssh/ssh.conf"
+  want=$(echo "$SSH_BEGIN"; echo "Match all"; sed 's/^\(.\)/  \1/' "$snippet"; echo "$SSH_END")
+  if grep -qxF "$SSH_BEGIN" "$cfg" 2>/dev/null; then
+    cur=$(awk -v b="$SSH_BEGIN" -v e="$SSH_END" '$0 == b { p = 1 } p { print } $0 == e { p = 0 }' "$cfg")
+    [ "$cur" = "$want" ] && return 0
+    echo "  updating the dotfiles block in ~/.ssh/config"
+    [ -n "$DRY" ] && return 0
+    tmp="$cfg.dotfiles.$$"
+    printf '%s\n' "$want" > "$tmp.new"
+    awk -v b="$SSH_BEGIN" -v e="$SSH_END" -v f="$tmp.new" '
+      $0 == b { while ((getline l < f) > 0) print l; skip = 1; next }
+      $0 == e && skip { skip = 0; next }
+      !skip' "$cfg" > "$tmp" && cat "$tmp" > "$cfg"
+    rm -f "$tmp" "$tmp.new"
+    return 0
+  fi
+  echo "  adding keepalives at the end of ~/.ssh/config"
+  [ -n "$DRY" ] && return 0
+  [ -d "$HOME/.ssh" ] || mkdir -m 700 "$HOME/.ssh"
+  [ -e "$cfg" ] || (umask 077 && : > "$cfg")
+  printf '\n%s\n' "$want" >> "$cfg"
+}
+
 # Karabiner-Elements rewrites karabiner.json when you change anything in its window and
 # doesn't notice changes through a link, so the file is copied, and only when there's
 # none yet. The rule files under assets/ are linked as usual.
@@ -436,6 +482,8 @@ zsh|any||~/.zshrc
 nvim|any||minimal plugin-free nvim config
 readline|any||~/.inputrc for bash
 zed|any||Zed settings, keys and tasks
+tmux|any||tmux settings, loaded from your own tmux config
+ssh|any||ssh keepalives, added to the end of your own ~/.ssh/config
 direnv|any||direnv layout uv: activates the .venv in folders set up by uve
 ghostty|macos||Ghostty terminal settings, included from your own config
 karabiner|macos||Karabiner-Elements key remaps (Right Shift bracket layer, no Escape key)
@@ -477,6 +525,9 @@ default_packages() {
   # Zed creates this folder on first launch
   if [ -d "$HOME/.config/zed" ]; then d="$d zed"; fi
   if have direnv; then d="$d direnv"; fi
+  # Omarchy's own tmux config already sets all of it
+  if have tmux && ! omarchy; then d="$d tmux"; fi
+  if have ssh; then d="$d ssh"; fi
   if [ -d /Applications/Ghostty.app ]; then d="$d ghostty"; fi
   if [ -d /Applications/Karabiner-Elements.app ]; then d="$d karabiner"; fi
   if [ -d /Applications/AeroSpace.app ]; then d="$d aerospace"; fi
@@ -584,6 +635,9 @@ for pkg in "$@"; do
       zed/*) continue ;;
     esac
 
+    # ssh.conf is written into ~/.ssh/config by setup_ssh, not linked
+    [ "$pkg" = ssh ] && continue
+
     # karabiner.json is copied by setup_karabiner, not linked
     [ "$pkg/$rel" = karabiner/karabiner.json ] && continue
 
@@ -612,6 +666,8 @@ for pkg in "$@"; do
   if [ "$pkg" = notes ]; then setup_notes; fi
   if [ "$pkg" = ghostty ]; then setup_ghostty; fi
   if [ "$pkg" = karabiner ]; then setup_karabiner; fi
+  if [ "$pkg" = tmux ]; then setup_tmux; fi
+  if [ "$pkg" = ssh ]; then setup_ssh; fi
 done
 
 # Remove links to files that are no longer in the repo (e.g. a package that was deleted)
