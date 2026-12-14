@@ -401,8 +401,16 @@ setup_ssh() {
   if grep -qxF "$SSH_BEGIN" "$cfg" 2>/dev/null; then
     cur=$(awk -v b="$SSH_BEGIN" -v e="$SSH_END" '$0 == b { p = 1 } p { print } $0 == e { p = 0 }' "$cfg")
     [ "$cur" = "$want" ] && return 0
-    echo "  updating the dotfiles block in ~/.ssh/config"
+    # only rewrite a block that's intact: both markers, once each, in order
+    if [ "$(grep -cxF "$SSH_BEGIN" "$cfg")" != 1 ] || [ "$(grep -cxF "$SSH_END" "$cfg")" != 1 ] ||
+      ! awk -v b="$SSH_BEGIN" -v e="$SSH_END" '$0 == b { s = NR } $0 == e { t = NR } END { exit !(s && t > s) }' "$cfg"; then
+      echo "  left ~/.ssh/config alone: its dotfiles block has lost a marker line (fix it by hand)"
+      return 0
+    fi
+    echo "  updating the dotfiles block in ~/.ssh/config (old one backed up)"
     [ -n "$DRY" ] && return 0
+    mkdir -p "$BACKUP/.ssh"
+    cp -p "$cfg" "$BACKUP/.ssh/config"
     tmp="$cfg.dotfiles.$$"
     printf '%s\n' "$want" > "$tmp.new"
     awk -v b="$SSH_BEGIN" -v e="$SSH_END" -v f="$tmp.new" '
