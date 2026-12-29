@@ -7,7 +7,8 @@
 #   JOBS=1 tests/install/run-all.sh          one machine at a time (default: 4 at once)
 #
 # Machines: arch (stands in for Omarchy, run plain and as omarchy), ubuntu, debian, fedora,
-# alpine (busybox), locked (the uni machine: no admin, no git/zsh/python), bash32 (macOS's
+# rocky8 (an older RHEL uni machine: tmux 2.7, no admin), alpine (busybox), locked (no
+# admin and no git/zsh/python/tmux/ssh), bash32 (macOS's
 # bash for the scripts). The macOS paths themselves run on every Linux machine with a uname
 # that says Darwin; a real Mac run needs a Mac or a macOS CI runner.
 #
@@ -17,7 +18,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-all="arch omarchy ubuntu debian fedora alpine locked bash32"
+all="arch omarchy ubuntu debian fedora rocky8 alpine locked bash32"
 machines=${*:-$all}
 jobs=${JOBS:-4}
 out=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-tests.XXXXXX")

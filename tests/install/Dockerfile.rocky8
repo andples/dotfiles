@@ -1,0 +1,7 @@
+# An older RHEL-family uni machine: tmux 2.7, OpenSSH 8.0, bash 4.4, no admin rights.
+FROM rockylinux:8
+RUN dnf install -y --setopt=install_weak_deps=False --setopt=throttle=3M \
+      git python3 tmux openssh-clients diffutils findutils && dnf clean all
+RUN useradd -m -u 1000 -s /bin/bash u
+USER u
+WORKDIR /home/u

@@ -25,7 +25,7 @@ Every helper works the same in bash and zsh. Fork it and make it yours.
 - `serve [port]`: HTTP server in the current folder
 - `extract`: unpack any archive · `compress`: make a `.tar.gz`
 - `venv`: activate the folder's venv · `uve`: set up a uv project with a direnv `.envrc`
-- `pb`: copy stdin to the clipboard · `cheat X`: look X up on cheat.sh
+- `pb`: copy stdin to the clipboard, over SSH too (to the computer you're typing on) · `cheat X`: look X up on cheat.sh
 
 **Scripts** (`~/.local/bin`)
 - `send`: copy files to another machine over SSH, fuzzy-picking both ends
@@ -105,6 +105,8 @@ itself, and a missing tool never makes it fail.
 | `zed` | snippets merged into `~/.config/zed/settings.json` (see below) | wherever Zed has been opened |
 | `readline` | `~/.inputrc` | bash without Omarchy |
 | `direnv` | `~/.config/direnv/direnvrc`: `layout uv` for the `.envrc` that `uve` writes | where direnv is installed |
+| `tmux` | `~/.config/tmux/dotfiles.conf`: mouse, 50k scrollback, vi copy mode, clipboard over SSH, splits in the current folder; loaded from the top of your own tmux config | where tmux is installed, not Omarchy (it has its own) |
+| `ssh` | keepalives (a dead connection is noticed in about 45 seconds), added in a marked block at the end of your own `~/.ssh/config`, so your Host settings win | where ssh is installed |
 | `ghostty` | `~/.config/ghostty/dotfiles.conf`, included from your own `~/.config/ghostty/config` | macOS, where Ghostty is installed |
 | `karabiner` | Karabiner-Elements key remaps: hold Right Shift for brackets, Escape key off, Command/Option swapped on one external keyboard (see [Karabiner](#karabiner)) | macOS, where Karabiner is installed |
 | `aerospace` | `~/.config/aerospace/aerospace.toml`: AeroSpace window manager, one workspace per app, left Option + home-row keys (Colemak-DH letters) | macOS, where AeroSpace is installed |
@@ -357,7 +359,7 @@ directory like `~/.claude` with a single link. With stow, add the git include yo
 ## Tests
 
 `tests/install/run-all.sh` runs `install.sh` and the shell config in Docker on Arch (plain
-and Omarchy), Ubuntu, Debian, Fedora, Alpine, a no-admin machine and bash 3.2, and checks
+and Omarchy), Ubuntu, Debian, Fedora, Rocky 8, Alpine, a no-admin machine and bash 3.2, and checks
 nothing in `HOME` is lost, re-runs change nothing, and both shells start cleanly. See the
 script's header for options. CI also runs it, plus a smoke test on a real Mac.
 
